@@ -1,3 +1,5 @@
+@file:MustUseReturnValues
+
 package io.liquidsoftware.workflow
 
 import arrow.core.Either
@@ -461,7 +463,7 @@ private class ParallelSideEffectStep(
   private val workflows = workflows.map { it.untyped() }
 
   override suspend fun Raise<Failure<Any?>>.execute(state: Any?, run: PipelineRun): Any? {
-    runBranches(workflows, state, run.context, run.recorder, policy, run::absorb).bind()
+    val _ = runBranches(workflows, state, run.context, run.recorder, policy, run::absorb).bind()
     return state
   }
 }

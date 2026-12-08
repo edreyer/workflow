@@ -60,8 +60,8 @@ class Ch13ObservabilityTest {
     val metrics = Metrics()
     val useCase = placeOrder(appConfig(metrics))
 
-    useCase(PlaceOrder("c-1", 1_000))
-    useCase(PlaceOrder("c-1", 99_000))
+    val _ = useCase(PlaceOrder("c-1", 1_000))
+    val _ = useCase(PlaceOrder("c-1", 99_000))
 
     assertEquals(listOf("PlaceOrder ok", "PlaceOrder failed at check-limit"), metrics.recorded)
   }
@@ -69,7 +69,7 @@ class Ch13ObservabilityTest {
   @Test
   fun `error messages are redacted unless asked for`() = runTest {
     val summaries = mutableListOf<UseCaseSummary>()
-    placeOrder(useCaseConfig { onSummary { summaries += it } })(PlaceOrder("c-1", 99_000))
+    val _ = placeOrder(useCaseConfig { onSummary { summaries += it } })(PlaceOrder("c-1", 99_000))
     val summary = summaries.single()
 
     assertEquals(listOf("check-limit"), summary.executions.map { it.workflowId })
@@ -91,7 +91,7 @@ class Ch13ObservabilityTest {
     val extra = mutableListOf<String>()
     val config = useCaseConfig(appConfig(metrics)) { onSummary { extra += it.useCaseName } }
 
-    placeOrder(config)(PlaceOrder("c-1", 1_000))
+    val _ = placeOrder(config)(PlaceOrder("c-1", 1_000))
 
     assertEquals(listOf("PlaceOrder ok"), metrics.recorded)
     assertEquals(listOf("PlaceOrder"), extra)

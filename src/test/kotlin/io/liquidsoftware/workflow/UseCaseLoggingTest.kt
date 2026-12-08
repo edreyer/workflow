@@ -83,7 +83,7 @@ class UseCaseLoggingTest {
         outcomeStyle(OutcomeStyle.AnsiColor)
       }
 
-      registerPatient(register, config = config)(RegisterPatient("Alice"))
+      val _ = registerPatient(register, config = config)(RegisterPatient("Alice"))
 
       val message = events.last().formattedMessage
       assertTrue(message.contains("outcome=\u001B[32msuccess\u001B[0m"))
@@ -102,7 +102,7 @@ class UseCaseLoggingTest {
         }
       }
 
-      useCase(RegisterPatient("Diana Sensitive"))
+      val _ = useCase(RegisterPatient("Diana Sensitive"))
 
       assertEquals(2, events.size)
       assertTrue(events.last().formattedMessage.endsWith("nameLength=15 registered=true"))
@@ -167,8 +167,8 @@ class UseCaseLoggingTest {
     try {
       val succeeding = registerPatient(register) { success { evaluated = true } }
       val failingUseCase = registerPatient(failing) { failure { evaluated = true } }
-      succeeding(RegisterPatient("Diana"))
-      failingUseCase(RegisterPatient("Diana"))
+      val _ = succeeding(RegisterPatient("Diana"))
+      val _ = failingUseCase(RegisterPatient("Diana"))
       assertFalse(evaluated)
     } finally {
       logger.level = previousLevel

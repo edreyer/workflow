@@ -1,3 +1,5 @@
+@file:MustUseReturnValues
+
 package io.liquidsoftware.workflow
 
 import org.slf4j.LoggerFactory

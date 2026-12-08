@@ -68,9 +68,9 @@ class MicrometerRecipeTest {
     val registry = SimpleMeterRegistry()
     val useCase = placeOrder(appConfig(registry))
 
-    useCase(PlaceOrder("c-1", 1_000))
-    useCase(PlaceOrder("c-2", 2_000))
-    useCase(PlaceOrder("c-3", 99_000))
+    val _ = useCase(PlaceOrder("c-1", 1_000))
+    val _ = useCase(PlaceOrder("c-2", 2_000))
+    val _ = useCase(PlaceOrder("c-3", 99_000))
 
     val succeeded = registry.get("usecase").tags("usecase", "PlaceOrder", "outcome", "success").timer()
     val failed = registry.get("usecase").tags("outcome", "failure", "error", "LimitExceeded", "step", "check-limit").timer()

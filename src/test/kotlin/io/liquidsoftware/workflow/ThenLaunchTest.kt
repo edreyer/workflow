@@ -150,7 +150,7 @@ class ThenLaunchTest {
       startWith { it }.thenLaunch(sideEffect("slow", delayMs = 200), timeout = 50.milliseconds).result { it.value }
     }
 
-    useCase(Seed("x"))
+    val _ = useCase(Seed("x"))
 
     val execution = summaries.single().executions.single { it.workflowId == "slow" }
     assertEquals(false, execution.succeeded)
@@ -187,7 +187,7 @@ class ThenLaunchTest {
       startWith { it }.thenLaunch(hanging).result { it.value }
     }
 
-    val job = launch { useCase(Seed("x")) }
+    val job = launch { val _ = useCase(Seed("x")) }
     started.await()
     job.cancel()
     job.join()

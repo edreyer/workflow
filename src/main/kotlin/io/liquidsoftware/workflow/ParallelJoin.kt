@@ -1,3 +1,5 @@
+@file:MustUseReturnValues
+
 package io.liquidsoftware.workflow
 
 import arrow.core.Either

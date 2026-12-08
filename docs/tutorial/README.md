@@ -8,7 +8,7 @@ Every example is a test. The code for chapter N lives in [`src/test/kotlin/io/li
 ./gradlew test --tests "io.liquidsoftware.workflow.tutorial.ch01.*"
 ```
 
-Domain functions in the examples use Kotlin [context parameters](https://kotlinlang.org/docs/context-parameters.html), which need a Kotlin version that supports them (this project builds with Kotlin 2.4). Tests use [`kotlinx-coroutines-test`](https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-test/) for `runTest`. See [Installation](../../Readme.md#installation) for the dependency.
+Domain functions in the examples use Kotlin [context parameters](https://kotlinlang.org/docs/context-parameters.html), which are stable from Kotlin 2.4. Tests use [`kotlinx-coroutines-test`](https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-test/) for `runTest`. See [Installation](../../Readme.md#installation) for the dependency.
 
 ## Chapters
 
