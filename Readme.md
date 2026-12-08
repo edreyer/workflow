@@ -328,7 +328,7 @@ dependencies {
 }
 ```
 
-Requires Java 17 or later. Depends on Arrow `arrow-core`, `kotlinx-coroutines-core`, and `slf4j-api`.
+Requires Java 17 or later and Kotlin 2.4 or later. Depends on Arrow `arrow-core`, `kotlinx-coroutines-core`, and `slf4j-api`.
 
 ## More Documentation
 
