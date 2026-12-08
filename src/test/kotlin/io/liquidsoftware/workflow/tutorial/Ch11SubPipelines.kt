@@ -65,7 +65,7 @@ class Ch11SubPipelinesTest {
   @Test
   fun `the sub-pipeline's steps keep their own ids`() = runTest {
     summaries.clear()
-    placeOrder(PlaceOrder("c1", listOf("a")))
+    val _ = placeOrder(PlaceOrder("c1", listOf("a")))
 
     assertEquals(listOf("take-payment", "check-items", "pack", "ship"), summaries.single().executions.map { it.workflowId })
   }

@@ -38,7 +38,7 @@ class UseCaseSummaryTest {
 
   @Test
   fun `success summary carries executions, events and correlation id`() = runTest {
-    useCase(Input(1), WorkflowContext.of(WorkflowContext.CORRELATION_ID to "corr-1"))
+    val _ = useCase(Input(1), WorkflowContext.of(WorkflowContext.CORRELATION_ID to "corr-1"))
 
     val summary = summaries.single()
     assertTrue(summary.succeeded)
@@ -51,7 +51,7 @@ class UseCaseSummaryTest {
 
   @Test
   fun `failure summary names the failing step and redacts the message by default`() = runTest {
-    useCase(Input(-5), WorkflowContext.of(WorkflowContext.CORRELATION_ID to "corr-2"))
+    val _ = useCase(Input(-5), WorkflowContext.of(WorkflowContext.CORRELATION_ID to "corr-2"))
 
     val summary = summaries.single()
     assertEquals(false, summary.succeeded)
@@ -73,7 +73,7 @@ class UseCaseSummaryTest {
         .result { it.value }
     }
 
-    failing(Input(-1))
+    val _ = failing(Input(-1))
 
     val summary = summaries.single()
     assertEquals("reject-negative", summary.rootError?.workflowId)
@@ -94,7 +94,7 @@ class UseCaseSummaryTest {
         .result { it }
     }
 
-    parallelFailures(Input(1))
+    val _ = parallelFailures(Input(1))
 
     assertEquals(RootErrorInfo("Down", false, null, "slow-failure"), summaries.single().rootError)
   }
@@ -112,7 +112,7 @@ class UseCaseSummaryTest {
         .result { it }
     }
 
-    sharedFailures(Input(1))
+    val _ = sharedFailures(Input(1))
 
     assertEquals("slow-shared", summaries.single().rootError?.workflowId)
   }
@@ -130,7 +130,7 @@ class UseCaseSummaryTest {
         .result { it.value }
     }
 
-    partial(Input(1))
+    val _ = partial(Input(1))
 
     assertEquals(1, summaries.single().eventsCount)
     assertEquals("failing", summaries.single().rootError?.workflowId)
@@ -163,7 +163,7 @@ class UseCaseSummaryTest {
         .result { it }
     }
 
-    partial(Input(1))
+    val _ = partial(Input(1))
 
     assertEquals(1, summaries.single().eventsCount)
   }
@@ -187,7 +187,7 @@ class UseCaseSummaryTest {
         .result { it.value }
     }
 
-    rejecting(Input(1))
+    val _ = rejecting(Input(1))
 
     assertNull(summaries.single().rootError?.workflowId)
   }
@@ -196,7 +196,7 @@ class UseCaseSummaryTest {
   fun `use cases without a config notify no listeners`() = runTest {
     val unconfigured: UseCase<Input, Failure<TestError>, Int> = useCase(name = "Unconfigured") { startWith { it }.result { it.value } }
 
-    unconfigured(Input(1))
+    val _ = unconfigured(Input(1))
 
     assertTrue(summaries.isEmpty())
   }

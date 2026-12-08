@@ -113,7 +113,7 @@ class DomainEventsRecipeTest {
   @Test
   fun `the outbox row is written with the order`() = runTest {
     val db = Database()
-    placeOrderWithOutbox(db)(PlaceOrder("o-1", 2_500))
+    val _ = placeOrderWithOutbox(db)(PlaceOrder("o-1", 2_500))
 
     assertEquals(listOf(Order("o-1", 2_500)), db.orders)
     assertEquals(listOf<Event>(OrderPlaced("o-1", 2_500)), db.outbox)

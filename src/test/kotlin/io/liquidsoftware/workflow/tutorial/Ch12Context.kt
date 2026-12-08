@@ -72,7 +72,7 @@ class Ch12ContextTest {
       startWith { it }.result { it }
     }
 
-    traced(Order("o-1", 1), WorkflowContext.of(WorkflowContext.CORRELATION_ID to "req-7"))
+    val _ = traced(Order("o-1", 1), WorkflowContext.of(WorkflowContext.CORRELATION_ID to "req-7"))
 
     assertEquals("req-7", summaries.single().correlationId)
   }

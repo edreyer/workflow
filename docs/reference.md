@@ -103,6 +103,8 @@ The flow is:
 
 ## Pipeline Methods
 
+Pipelines and steps are immutable: each method returns a new value and leaves its receiver unchanged. The library's API is marked `@MustUseReturnValues`, so with Kotlin 2.5 or later the compiler warns when you ignore a result. Write `val _ = placeOrder(command)` to drop one on purpose.
+
 ### `startWith`
 
 Converts public input into the first workflow state:

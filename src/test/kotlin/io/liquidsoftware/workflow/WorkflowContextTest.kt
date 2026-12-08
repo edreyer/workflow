@@ -42,7 +42,7 @@ class WorkflowContextTest {
   @Test
   fun `contexts are immutable values`() {
     val empty = WorkflowContext()
-    empty.with(tenant, "acme")
+    val _ = empty.with(tenant, "acme")
 
     assertNull(empty[tenant])
     assertEquals(WorkflowContext.of(tenant to "acme"), WorkflowContext().with(tenant, "acme"))

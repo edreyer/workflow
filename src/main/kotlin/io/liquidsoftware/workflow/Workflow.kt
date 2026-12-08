@@ -1,3 +1,5 @@
+@file:MustUseReturnValues
+
 package io.liquidsoftware.workflow
 
 import arrow.core.Either
@@ -374,7 +376,7 @@ internal class ExecutionRecorder private constructor(
     try {
       return block()
     } finally {
-      swapRaisesStepId(previous)
+      val _ = swapRaisesStepId(previous)
     }
   }
 
