@@ -246,7 +246,7 @@ fun toApiError(failure: Failure<OrderError>): ApiError = when (failure) {
 
 Omit `errors` to get `UseCase<I, Failure<OrderError>, O>`. The mapper should be total and non-throwing. If it throws, the exception propagates to the caller.
 
-The pipeline stops at the first failure.
+The pipeline stops at the first failure. If a `withTimeout` inside `startWith`, a step or `result` expires while the caller remains active, the mapper receives `Failure.Unexpected`. For an expected deadline, use the step's `timeout` combinator to raise your own error. Cancelling the caller or reaching its deadline propagates cancellation.
 
 ## Context
 
@@ -300,7 +300,7 @@ val appConfig = useCaseConfig {
 val processOrder = useCase("ProcessOrder", errors = ::toApiError, config = appConfig) { ... }
 ```
 
-`onSummary` receives a `UseCaseSummary` after every invocation: name, outcome, duration, event count, executed steps, the failing step and error type, launched failures, and correlation ID. Error messages are redacted unless you call `summary.withErrorMessages()`.
+`onSummary` receives a `UseCaseSummary` when the pipeline succeeds or fails. Cancellation before an outcome skips the summary. The summary includes the name, outcome, duration, event count, executed steps, failure details, launched failures and correlation ID. Error messages are redacted unless you call `summary.withErrorMessages()`.
 
 When the context has a `WorkflowContext.CORRELATION_ID`, the use case puts it in the SLF4J MDC as `correlationId` while it runs, so your own log lines inside steps carry it too.
 
@@ -343,7 +343,7 @@ Requires Java 17 or later and Kotlin 2.4 or later. Depends on Arrow `arrow-core`
 - [Make the Use Cases of Your App Explicit](docs/make-use-cases-explicit.md) explains the design problem this library addresses.
 - [Design Guidance](docs/design-guidance.md) covers when to use this library and how to structure workflows.
 - [Workflow Reference](docs/reference.md) covers every DSL method, errors, context, and logging.
-- [Upgrading to v0.13.0](docs/migrations/0.13.0.md) explains the new warnings for ignored results. No code changes are required.
+- [Upgrading to v0.13.0](docs/migrations/0.13.0.md) covers ignored-result warnings and the change to local timeouts in `startWith` and `result`.
 - [Upgrading to v0.12.1](docs/migrations/0.12.1.md) covers the bug fixes and the workarounds they make unnecessary. No code changes are required.
 - [Upgrading from v0.10 to v0.12](docs/migrations/0.12.0.md) covers the deprecations, the new dependencies, and the code the new features can replace. No code changes are required.
 - [Migrating to v0.10.0](docs/migrations/0.10.0.md) shows every breaking change with before and after examples.

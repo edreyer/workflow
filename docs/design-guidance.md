@@ -147,9 +147,20 @@ Use `thenLaunch` only when the side effect does not need to complete before the 
 
 ## Events
 
-Events are useful for domain facts emitted during execution, not as the primary way to move the workflow forward. The main chain should usually advance through typed state.
+Carry required data in the state and use events to announce facts. Suppose shipping requires a payment receipt. If the gateway can omit the receipt ID, handle that outcome in the payment step.
 
-Project from an event when the public result should be a domain event:
+```kotlin
+.then("pay") { order ->
+  val response = gateway.charge(order)
+  val id = ensureNotNull(response.receiptId) { OrderError.NeedsReconciliation }
+  PaidOrder(order, id)
+}
+.then(prepareShipment) // accepts PaidOrder
+```
+
+A missing ID now stops the pipeline before shipment. Checking for a payment event only in `result` would discover the problem after shipping. A missing receipt can leave the charge outcome unknown, so reconcile it before attempting another charge.
+
+Use `events.lastEvent<T>()` for optional facts. Reserve `requireEvent<T>()` for an event the pipeline guarantees. If the event is missing, Workflow reports a composition error as `Failure.Unexpected`. For example, a registration use case can return the event itself.
 
 ```kotlin
 .result { requireEvent<UserRegisteredEvent>() }

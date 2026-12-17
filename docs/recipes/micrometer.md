@@ -4,10 +4,10 @@
 > [`MicrometerRecipeTest.kt`](../../src/test/kotlin/io/liquidsoftware/workflow/recipes/MicrometerRecipeTest.kt)
 > and runs with the build, against Micrometer 1.17.
 
-Every use case invocation ends with a `UseCaseSummary`: the name, the outcome, the
-duration, each step that ran, and, on failure, the error type and the step that raised
-it. Register one listener on the application's `UseCaseConfig` and every use case gets
-metrics, with nothing added to the use cases themselves.
+A `UseCaseSummary` describes a pipeline's success or failure, duration and executed
+steps. Cancellation before an outcome skips the summary, so count incoming
+requests separately if you need that total. Register one listener on the application’s
+`UseCaseConfig` to collect metrics for every use case that shares it.
 
 ## The listener
 
@@ -63,7 +63,7 @@ In Spring Boot, take the `MeterRegistry` bean; in Ktor, the registry you install
   so a sealed error hierarchy gives a fixed set of values; it never holds the error's
   data. `rootError.workflowId` is `null` when `startWith` or `result` failed, hence
   `"none"`.
-- **Listeners run on the caller's coroutine** after each invocation, before it returns.
+- **Listeners run on the caller's coroutine** before the use case returns.
   Keep them fast and non-blocking; Micrometer's meters are. A listener that throws an
   exception is logged as a warning and ignored, so it can't fail the use case.
 - **Retries are recorded once.** A step wrapped in `retry` appears in `executions` once,
