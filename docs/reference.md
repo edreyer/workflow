@@ -350,10 +350,10 @@ Three combinators wrap a reusable step. Like `mapError`, each returns a step wit
 ```kotlin
 val transient = Schedule.exponential<Failure<PaymentError>>(200.milliseconds)
   .and(Schedule.recurs(2))
-  .doWhile { failure, _ -> failure is Failure.Unexpected || failure == Failure.Raised(PaymentError.TimedOut) }
+  .doWhile { failure, _ -> failure == Failure.Raised(PaymentError.Unavailable) }
 
 val chargeCard = workflow<PricedOrder, PaidOrder, PaymentError>("charge-card") { payments.capture(it) }
-  .timeout(2.seconds) { PaymentError.TimedOut }
+  .timeout(2.seconds) { PaymentError.NeedsReconciliation }
   .retry(transient)
   .recover { order, error ->
     if (error is PaymentError.Declined) queueForManualReview(order) else raise(error)
@@ -361,7 +361,7 @@ val chargeCard = workflow<PricedOrder, PaidOrder, PaymentError>("charge-card") {
 ```
 
 - Order matters and reads outside-in. `.timeout(2.seconds).retry(s)` limits each attempt to 2 seconds. `.retry(s).timeout(5.seconds)` limits all attempts together.
-- Retry thrown exceptions (`Failure.Unexpected`) and transient raised errors. A raised domain error is usually a decision, so let the schedule's `doWhile` stop on it.
+- Here `Unavailable` means the provider refused the request before any debit. A timeout can hide a completed charge. [Reconcile an unknown outcome](tutorial/10-resilience.md) or use a [provider that deduplicates a stable payment key](tutorial/14-putting-it-together.md#retrying-with-a-payment-key). An unexpected exception alone gives no guarantee that a retry is safe.
 - Only the successful attempt's events are kept. A failed attempt's events, and the events of a run that `recover` handled, are dropped.
 - The step is recorded once in the execution history, with its total duration.
 - Cancelling the use case is never retried or recovered. A `withTimeout` inside the step's own block still fails as `Failure.Unexpected`.

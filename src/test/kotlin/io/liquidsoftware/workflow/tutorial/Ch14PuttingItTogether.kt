@@ -257,7 +257,7 @@ class Ch14PuttingItTogetherTest {
   }
 
   @Test
-  fun `replays reuse a charge while equal amounts on different orders charge separately`() = runTest {
+  fun `only the same customer and order reuse a charge`() = runTest {
     val gateway = PaymentGateway()
     val run = placeOrder(services(gateway), config)
     val command = PlaceOrder("o-1", "bob", listOf(LineItem("pen", 1)), "tok")
@@ -266,7 +266,8 @@ class Ch14PuttingItTogetherTest {
     assertEquals(Either.Right(OrderDto("o-1", 250, "STD-ch-1")), first)
     assertEquals(first, run(command))
     assertEquals(Either.Right(OrderDto("o-2", 250, "STD-ch-2")), run(command.copy(orderId = "o-2")))
-    assertEquals(2, gateway.debits)
+    assertEquals(Either.Right(OrderDto("o-1", 225, "STD-ch-3")), run(command.copy(customerId = "alice")))
+    assertEquals(3, gateway.debits)
   }
 
   @Test
@@ -277,16 +278,22 @@ class Ch14PuttingItTogetherTest {
 
     assertEquals(Either.Right(OrderDto("o-1", 250, "STD-ch-1")), run(command))
     assertEquals(Either.Left(ApiError(409, "payment-conflict")), run(command.copy(items = listOf(LineItem("pen", 2)))))
+    assertEquals(Either.Left(ApiError(409, "payment-conflict")), run(command.copy(cardToken = "other")))
+    assertEquals(3, gateway.requests)
     assertEquals(1, gateway.debits)
   }
 
   @Test
   fun `maps every failure to an API error`() = runTest {
-    val useCase = placeOrder(services(), config)
+    val dependencies = services()
+    val useCase = placeOrder(dependencies, config)
 
     assertEquals(Either.Left(ApiError(400, "empty-cart")), useCase(PlaceOrder("o-1", "bob", emptyList(), "tok")))
     assertEquals(Either.Left(ApiError(404, "unknown-customer")), useCase(PlaceOrder("o-1", "eve", listOf(LineItem("pen", 1)), "tok")))
     assertEquals(Either.Left(ApiError(402, "payment-declined")), useCase(PlaceOrder("o-1", "bob", listOf(LineItem("pen", 1)), "declined")))
+    assertEquals(1, dependencies.gateway.requests)
+    assertEquals(0, dependencies.gateway.debits)
+    assertEquals(emptyList(), dependencies.mailer.sent)
     assertEquals(
       Either.Left(ApiError(503, "payment-unavailable")),
       placeOrder(services(PaymentGateway(unavailableFor = 5)), config)(PlaceOrder("o-1", "bob", listOf(LineItem("pen", 1)), "tok")),

@@ -57,7 +57,7 @@ It reads as the business process: validate the cart, load the customer and price
 
 ## Retrying With A Payment Key
 
-Unlike [chapter 10](10-resilience.md), this provider deduplicates payments. We assume one payment per customer and order. The caller keeps the same order ID across retries and replays. A new request ID, a fresh random key per attempt or the amount alone would break that contract. For multiple payments on an order, give each logical payment its own stable ID.
+Unlike [chapter 10](10-resilience.md), this provider deduplicates payments. We assume one payment per customer and order. The caller keeps the same order ID across retries and replays. The request ID can change for tracing. Using it as the payment key would make each replay look like a new payment. Using the amount alone would collapse distinct payments. For multiple payments on an order, give each logical payment its own stable ID.
 
 The schedule retries only `Unavailable` and `TimedOut`. In the lost-reply test, the gateway records the first debit and never answers. The second request uses the same key and returns the original charge ID. The test checks **two requests, one debit and one recorded step**. Reusing the key with a different token or amount raises `KeyConflict` (HTTP 409).
 
