@@ -179,7 +179,7 @@ val processOrder: UseCase<ProcessOrder, ApiError, OrderReceipt> =
 | `.parallel(a, b, ...)` | Run side-effect steps concurrently and keep the current state. |
 | `.parallelJoin(a, b, ...) { x, y -> state }` | Run 2 to 8 steps concurrently and merge their outputs into a new state. The current state is `this`. |
 | `.parallelJoin(..., policy = ParallelErrorPolicy.FailFast) { ... }` | Cancel the remaining branches on the first failure. The default, `WaitAll`, waits for all branches and returns the first error by parameter order. |
-| `.thenLaunch(step, timeout = 2.seconds)` | Start side-effect work that later steps don't wait for. The use case still returns only after launched work finishes, even when a step fails, so pass `timeout`, or set `launchTimeout` in the config, for anything that talks to the network. Its failures never fail the use case. |
+| `.thenLaunch(step, timeout = 2.seconds)` | Start side-effect work that later steps don't wait for. The use case still returns only after launched work finishes, even when a step fails, so pass `timeout`, or set `launchTimeout` in the config, for anything that talks to the network. If the launched step fails or cancels itself, the main outcome stands. Caller cancellation still propagates. |
 | `.awaitLaunched()` | Wait for launched work when a later step needs its events or failures. Pending work is always merged before `.result`. |
 | `.result { state -> output }` | Project public output. `events`, `context`, and `requireEvent<T>()` are in scope. Required. |
 | `.logging { success { }; failure { } }` | Add explicit fields to the debug finish log. |

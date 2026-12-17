@@ -4,6 +4,7 @@
 
 See [Upgrading to v0.13.0](docs/migrations/0.13.0.md).
 
+- Fixed `thenLaunch` losing the main outcome when a launched step cancelled itself. Child coroutines attached to that step now finish before Workflow collects its events and records the execution. Caller cancellation still propagates.
 - Fixed local `withTimeout` failures in `startWith` and `result`. Like named steps, these blocks now report `Failure.Unexpected` to the error mapper and produce a failure summary. Caller cancellation and enclosing deadlines still propagate.
 
 - The API is marked `@MustUseReturnValues`. With Kotlin 2.5 or later, ignoring a `Pipeline`, a step returned by a combinator such as `timeout` or `mapError`, the result of `withErrorMessages()`, or the `Either` a use case or step returns is a compiler warning. The ABI is unchanged.
