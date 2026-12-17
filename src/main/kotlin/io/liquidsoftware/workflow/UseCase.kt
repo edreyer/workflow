@@ -233,8 +233,9 @@ public class Pipeline<I, E, S> internal constructor(
   /**
    * Starts a side-effect [workflow] that later steps don't wait for. Its events and failures are
    * merged at the next [awaitLaunched], or when the pipeline finishes; the use case returns only
-   * after it finishes, even when a later step fails. A failure or [timeout] never fails the use
-   * case; it is reported as a [LaunchedFailureEvent]. Without a [timeout], the config's
+   * after it finishes, even when a later step fails. A failure, [timeout] or self-cancellation
+   * of the launched step produces a [LaunchedFailureEvent] and leaves the main outcome intact.
+   * Cancelling the caller still cancels the work. Without a [timeout], the config's
    * [UseCaseConfigBuilder.launchTimeout] applies.
    */
   public fun thenLaunch(workflow: Workflow<S, Any?, E>, timeout: Duration? = null): Pipeline<I, E, S> =
@@ -487,7 +488,13 @@ private class LaunchStep(
   workflow: Workflow<*, *, *>,
   private val timeout: Duration?,
 ) : PipelineStep {
-  private val workflow = workflow.untyped()
+  // Keep the launched step's own cancellation inside runStep so it can record the failure.
+  // Cancellation of the caller still reaches both scopes.
+  private val workflow = workflow.untyped().let { original ->
+    Workflow<Any?, Any?, Any?>(original.id) { input ->
+      coroutineScope { runInside(original, input) }
+    }
+  }
 
   override suspend fun Raise<Failure<Any?>>.execute(state: Any?, run: PipelineRun): Any? {
     val context = run.context
