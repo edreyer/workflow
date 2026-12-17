@@ -5,6 +5,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -174,9 +175,11 @@ class UseCaseSummaryTest {
       startWith { it }.then(step).then(rejectNegative).result { it.value }
     }
 
-    runCatching { throwingMapper(Input(-1)) }
+    assertFailsWith<IllegalStateException> { throwingMapper(Input(-1)) }
 
-    assertEquals(1, summaries.single().eventsCount)
+    val summary = summaries.single()
+    assertEquals(1, summary.eventsCount)
+    assertEquals(RootErrorInfo("Negative", false, null, "reject-negative"), summary.rootError)
   }
 
   @Test
