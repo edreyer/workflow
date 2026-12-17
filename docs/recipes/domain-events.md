@@ -69,7 +69,12 @@ fun saveOrder(db: Database) = workflow<PlaceOrder, Order, OrderError>("save-orde
 ```
 
 The step still `emit`s the event, so `result { }`, `requireEvent`, and the summary's
-event count see it like any other.
+event count see it like any other. `emit` alone stores nothing durably.
+
+If the relay crashes after sending but before recording success, it can send
+the same row again. Give each message a stable ID and make consumers idempotent.
+For example, record the processed ID and the consumer's database change in
+one transaction.
 
 Keep the transaction inside one step, as here, rather than around the whole use case.
 [Transactions](transactions.md) explains why.

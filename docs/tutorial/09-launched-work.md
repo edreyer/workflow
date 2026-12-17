@@ -2,30 +2,39 @@
 
 Code: [`Ch09LaunchedWork.kt`](../../src/test/kotlin/io/liquidsoftware/workflow/tutorial/Ch09LaunchedWork.kt)
 
-Sending the confirmation email takes a second, and saving the order shouldn't wait for it. A failed email shouldn't fail the order either. `thenLaunch` starts that kind of work and lets the pipeline carry on.
+A confirmation tells the customer the order was saved. If you launch the email before saving, a rejected save can still send that message. Save first. Then send the email while looking up an independent delivery estimate. A mail outage should leave the saved order intact.
 
 ## `thenLaunch` And `awaitLaunched`
 
 ```kotlin
-fun sendConfirmation(mailer: Mailer): Workflow<Order, Unit, Nothing> =
+fun sendConfirmation(mailer: Mailer): Workflow<Order, Unit, OrderError> =
   workflow("send-confirmation") { order ->
     mailer.send(order.email)
     emit(ConfirmationEmailed(order.id))
   }
 
-fun placeOrder(mailer: Mailer, config: UseCaseConfig = UseCaseConfig.Default): UseCase<Order, Failure<Nothing>, OrderConfirmation> =
+fun placeOrder(
+  mailer: Mailer,
+  config: UseCaseConfig = UseCaseConfig.Default,
+  orders: Orders = Orders(),
+): UseCase<Order, Failure<OrderError>, OrderConfirmation> =
   useCase("PlaceOrder", config = config) {
     startWith { order -> order }
+      .then("save-order") { order -> orders.save(order) }
       .thenLaunch(sendConfirmation(mailer), timeout = 2.seconds)
-      .then("save-order") { order -> delay(200); order }
-      .awaitLaunched()
-      .result { order -> OrderConfirmation(order.id, emailed = events.any { it is ConfirmationEmailed }) }
+      .then("estimate-delivery") { order ->
+        delay(200)
+        DeliveryEstimate(order.id, days = 3)
+      }
+      .result { estimate ->
+        OrderConfirmation(estimate.orderId, estimate.days, emailed = events.any { it is ConfirmationEmailed })
+      }
   }
 ```
 
-`thenLaunch` starts the step and keeps the current state. `save-order` runs while the email is being sent, so the whole use case takes one second, not 1.2.
+The fake save takes 200 ms. If it raises `SaveRejected`, the use case returns at 200 ms without contacting the mailer. On success, `thenLaunch` keeps the current order and the 200 ms estimate overlaps the one-second send. The test clock reads 1.2 seconds at return. Doing all three in sequence would take 1.4 seconds.
 
-`awaitLaunched()` waits for everything launched so far and merges its events. Use it when a later step or the result needs them, as the result does here. Without it, launched work is still awaited and merged before `result` runs.
+`result` automatically waits for pending launches and sees their events. Insert `.awaitLaunched()` earlier if the next step must wait for that work to finish. A later failure also waits for pending launches, so put every prerequisite before the launch.
 
 ## What Launched Work Can't Do
 
@@ -37,11 +46,11 @@ Launched work is for side effects that the outcome doesn't depend on:
 
 ```kotlin
 placeOrder(Mailer(down = true), config)(order)
-// Either.Right(OrderConfirmation("o-1", emailed = false))
-// summary.launchedFailures == ["thenLaunch failure send-confirmation (An exception occurred)"]
+// Either.Right(OrderConfirmation("o-1", 3, emailed = false))
+// summary.launchedFailures == ["thenLaunch failure send-confirmation (MailUnavailable)"]
 ```
 
-## Always Bound The Wait
+## Set A Timeout
 
 Because the use case waits for launched work, a hung mail server would hang the order. Pass a `timeout`. A timed-out launch is reported as a launched failure:
 
@@ -56,12 +65,14 @@ To set a default for every `thenLaunch` that passes no `timeout`, set `launchTim
 val config = useCaseConfig { launchTimeout(1.seconds) }
 ```
 
-For work that must outlive the request, or survive a restart, use a message queue or an outbox instead. This library orchestrates a single request in process.
+Timeouts request cancellation. Blocking calls or cleanup can keep the caller waiting past the deadline. Set client timeouts too. Even a timed-out send might have reached the mail server, so `emailed = false` means the step did not confirm delivery.
+
+For reliable delivery after a crash, write an [outbox entry](../recipes/domain-events.md#write-an-outbox-in-the-same-transaction) in the same transaction as the order. A relay can deliver it later.
 
 ## What You Learned
 
 - `thenLaunch(step, timeout)` starts side-effect work that later steps don't wait for.
 - `awaitLaunched()` merges launched events when something later needs them.
-- Launched failures and timeouts are reported, never raised. The use case waits for launched work, so bound it with a timeout.
+- Launched failures and timeouts are reported, never raised. The use case waits for launched work, so set a timeout and use clients that cooperate with cancellation.
 
 Next: [Timeouts, retries and fallbacks](10-resilience.md).

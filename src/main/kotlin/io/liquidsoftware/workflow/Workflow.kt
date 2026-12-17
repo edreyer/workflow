@@ -143,7 +143,7 @@ public fun <I, O, P, E> Workflow<I, O, E>.mapOutput(transform: (O) -> P): Workfl
  *
  * ```kotlin
  * val chargeCard = workflow<PricedOrder, PaidOrder, PaymentError>("charge-card") { payments.capture(it) }
- *   .timeout(2.seconds) { PaymentError.TimedOut }
+ *   .timeout(2.seconds) { PaymentError.NeedsReconciliation }
  * ```
  *
  * Cancelling the use case is still cancellation. A `withTimeout` inside the step's own block keeps
@@ -166,15 +166,16 @@ public fun <I, O, E> Workflow<I, O, E>.timeout(duration: Duration, error: () -> 
  * Only the events of the successful attempt are kept, so a retried step never reports work from an
  * attempt that failed. Cancelling the use case is never retried.
  *
- * Retry thrown exceptions and transient errors, not domain decisions:
+ * Retry only failures that are safe to repeat. Here Unavailable means the provider refused
+ * the request before any debit. A missing reply requires reconciliation.
  *
  * ```kotlin
  * val transient = Schedule.exponential<Failure<PaymentError>>(200.milliseconds)
  *   .and(Schedule.recurs(2))
- *   .doWhile { failure, _ -> failure is Failure.Unexpected || failure == Failure.Raised(PaymentError.TimedOut) }
+ *   .doWhile { failure, _ -> failure == Failure.Raised(PaymentError.Unavailable) }
  *
  * val chargeCard = workflow<PricedOrder, PaidOrder, PaymentError>("charge-card") { payments.capture(it) }
- *   .timeout(2.seconds) { PaymentError.TimedOut }
+ *   .timeout(2.seconds) { PaymentError.NeedsReconciliation }
  *   .retry(transient)
  * ```
  *

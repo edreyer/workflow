@@ -22,6 +22,7 @@ import io.liquidsoftware.workflow.timeout
 import io.liquidsoftware.workflow.useCase
 import io.liquidsoftware.workflow.useCaseConfig
 import io.liquidsoftware.workflow.workflow
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -64,6 +65,7 @@ sealed interface PaymentError {
   data object Declined : PaymentError
   data object Unavailable : PaymentError
   data object TimedOut : PaymentError
+  data object KeyConflict : PaymentError
 }
 
 data class ApiError(val status: Int, val code: String)
@@ -74,6 +76,7 @@ fun toApiError(failure: Failure<OrderError>): ApiError = when (failure) {
     is OrderError.UnknownProduct -> ApiError(404, "unknown-product")
     OrderError.UnknownCustomer -> ApiError(404, "unknown-customer")
     is OrderError.PaymentFailed -> when (error.error) {
+      PaymentError.KeyConflict -> ApiError(409, "payment-conflict")
       PaymentError.Declined -> ApiError(402, "payment-declined")
       PaymentError.Unavailable, PaymentError.TimedOut -> ApiError(503, "payment-unavailable")
     }
@@ -94,12 +97,31 @@ class Customers(private val known: Map<String, Customer>) {
   fun find(id: String): Customer = ensureNotNull(known[id]) { OrderError.UnknownCustomer }
 }
 
-class PaymentGateway(private var unavailableFor: Int = 0) {
+// One payment per order, scoped to the customer.
+data class PaymentKey(val customerId: String, val orderId: String)
+
+// A fake provider for sequential retries and replays within a test.
+class PaymentGateway(private var unavailableFor: Int = 0, private val loseFirstReply: Boolean = false) {
+  var requests = 0
+    private set
+  private class Charge(val token: String, val amount: Long, val id: String)
+  private val charges = mutableMapOf<PaymentKey, Charge>()
+  val debits: Int get() = charges.size
+
   context(_: Raise<PaymentError>)
-  suspend fun charge(cardToken: String, amount: Long): String {
+  suspend fun charge(key: PaymentKey, cardToken: String, amount: Long): String {
+    requests++
+    val previous = charges[key]
+    if (previous != null) {
+      ensure(previous.token == cardToken && previous.amount == amount) { PaymentError.KeyConflict }
+      return previous.id
+    }
     ensure(unavailableFor-- <= 0) { PaymentError.Unavailable }
     ensure(cardToken != "declined") { PaymentError.Declined }
-    return "ch-$amount"
+    val id = "ch-${debits + 1}"
+    charges[key] = Charge(cardToken, amount, id)
+    if (loseFirstReply && requests == 1) awaitCancellation()
+    return id
   }
 }
 
@@ -121,11 +143,14 @@ val memberDiscount: Workflow<PricedOrder, PricedOrder, Nothing> =
 
 private val transient = Schedule.exponential<Failure<PaymentError>>(100.milliseconds)
   .and(Schedule.recurs(2))
-  .doWhile { failure, _ -> failure != Failure.Raised(PaymentError.Declined) }
+  .doWhile { failure, _ ->
+    failure == Failure.Raised(PaymentError.Unavailable) || failure == Failure.Raised(PaymentError.TimedOut)
+  }
 
 fun chargeCard(gateway: PaymentGateway): Workflow<PricedOrder, PaidOrder, OrderError> =
   workflow<PricedOrder, PaidOrder, PaymentError>("charge-card") { order ->
-    val chargeId = gateway.charge(order.cart.cardToken, order.total)
+    val key = PaymentKey(order.customer.id, order.cart.orderId)
+    val chargeId = gateway.charge(key, order.cart.cardToken, order.total)
     emit(OrderPaid(order.customer.id, chargeId))
     PaidOrder(order, chargeId)
   }
@@ -208,7 +233,7 @@ class Ch14PuttingItTogetherTest {
 
     val result = useCase(PlaceOrder("o-1", "alice", listOf(LineItem("book", 2)), "tok", express = true))
 
-    assertEquals(Either.Right(OrderDto("o-1", 2_700, "EXP-ch-2700")), result)
+    assertEquals(Either.Right(OrderDto("o-1", 2_700, "EXP-ch-1")), result)
     assertEquals(listOf("alice@example.com: Your order is on its way"), services.mailer.sent)
     assertEquals(
       setOf(
@@ -220,12 +245,55 @@ class Ch14PuttingItTogetherTest {
   }
 
   @Test
+  fun `retry after a lost reply reuses the original charge`() = runTest {
+    val gateway = PaymentGateway(loseFirstReply = true)
+    val run = placeOrder(services(gateway), config)
+    val result = run(PlaceOrder("o-1", "bob", listOf(LineItem("pen", 1)), "tok"))
+
+    assertEquals(2, gateway.requests)
+    assertEquals(1, gateway.debits)
+    assertEquals(Either.Right(OrderDto("o-1", 250, "STD-ch-1")), result)
+    assertEquals(1, summaries.single().executions.count { it.workflowId == "charge-card" })
+  }
+
+  @Test
+  fun `only the same customer and order reuse a charge`() = runTest {
+    val gateway = PaymentGateway()
+    val run = placeOrder(services(gateway), config)
+    val command = PlaceOrder("o-1", "bob", listOf(LineItem("pen", 1)), "tok")
+
+    val first = run(command)
+    assertEquals(Either.Right(OrderDto("o-1", 250, "STD-ch-1")), first)
+    assertEquals(first, run(command))
+    assertEquals(Either.Right(OrderDto("o-2", 250, "STD-ch-2")), run(command.copy(orderId = "o-2")))
+    assertEquals(Either.Right(OrderDto("o-1", 225, "STD-ch-3")), run(command.copy(customerId = "alice")))
+    assertEquals(3, gateway.debits)
+  }
+
+  @Test
+  fun `a changed payment cannot reuse a previous charge`() = runTest {
+    val gateway = PaymentGateway()
+    val run = placeOrder(services(gateway), config)
+    val command = PlaceOrder("o-1", "bob", listOf(LineItem("pen", 1)), "tok")
+
+    assertEquals(Either.Right(OrderDto("o-1", 250, "STD-ch-1")), run(command))
+    assertEquals(Either.Left(ApiError(409, "payment-conflict")), run(command.copy(items = listOf(LineItem("pen", 2)))))
+    assertEquals(Either.Left(ApiError(409, "payment-conflict")), run(command.copy(cardToken = "other")))
+    assertEquals(3, gateway.requests)
+    assertEquals(1, gateway.debits)
+  }
+
+  @Test
   fun `maps every failure to an API error`() = runTest {
-    val useCase = placeOrder(services(), config)
+    val dependencies = services()
+    val useCase = placeOrder(dependencies, config)
 
     assertEquals(Either.Left(ApiError(400, "empty-cart")), useCase(PlaceOrder("o-1", "bob", emptyList(), "tok")))
     assertEquals(Either.Left(ApiError(404, "unknown-customer")), useCase(PlaceOrder("o-1", "eve", listOf(LineItem("pen", 1)), "tok")))
     assertEquals(Either.Left(ApiError(402, "payment-declined")), useCase(PlaceOrder("o-1", "bob", listOf(LineItem("pen", 1)), "declined")))
+    assertEquals(1, dependencies.gateway.requests)
+    assertEquals(0, dependencies.gateway.debits)
+    assertEquals(emptyList(), dependencies.mailer.sent)
     assertEquals(
       Either.Left(ApiError(503, "payment-unavailable")),
       placeOrder(services(PaymentGateway(unavailableFor = 5)), config)(PlaceOrder("o-1", "bob", listOf(LineItem("pen", 1)), "tok")),

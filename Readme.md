@@ -134,17 +134,17 @@ A reusable step can be given a timeout, retries, and a fallback. Each returns a 
 ```kotlin
 val transient = Schedule.exponential<Failure<PaymentError>>(200.milliseconds)
   .and(Schedule.recurs(2))
-  .doWhile { failure, _ -> failure is Failure.Unexpected || failure == Failure.Raised(PaymentError.TimedOut) }
+  .doWhile { failure, _ -> failure == Failure.Raised(PaymentError.Unavailable) }
 
 val chargeCard = workflow<PricedOrder, PaidOrder, PaymentError>("charge-card") { payments.capture(it) }
-  .timeout(2.seconds) { PaymentError.TimedOut } // a raised error, not Failure.Unexpected
+  .timeout(2.seconds) { PaymentError.NeedsReconciliation }
   .retry(transient)                             // keeps only the successful attempt's events
   .recover { order, error ->                    // raised errors only; exceptions pass through
     if (error is PaymentError.Declined) queueForManualReview(order) else raise(error)
   }
 ```
 
-A timeout can leave the outcome of a charge unknown. Only retry if the provider can safely handle a repeated request, for example by deduplicating the same payment key across attempts.
+Here `Unavailable` means the provider refused the request before any debit. A timeout can hide a completed charge. [Reconcile it before trying again](docs/tutorial/10-resilience.md) or use a provider that [deduplicates a stable payment key](docs/tutorial/14-putting-it-together.md#retrying-with-a-payment-key).
 
 ## Composing Steps
 

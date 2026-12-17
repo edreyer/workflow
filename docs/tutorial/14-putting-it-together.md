@@ -33,7 +33,12 @@ It reads as the business process: validate the cart, load the customer and price
 
   ```kotlin
   fun chargeCard(gateway: PaymentGateway): Workflow<PricedOrder, PaidOrder, OrderError> =
-    workflow<PricedOrder, PaidOrder, PaymentError>("charge-card") { order -> ... }
+    workflow<PricedOrder, PaidOrder, PaymentError>("charge-card") { order ->
+      val key = PaymentKey(order.customer.id, order.cart.orderId)
+      val chargeId = gateway.charge(key, order.cart.cardToken, order.total)
+      emit(OrderPaid(order.customer.id, chargeId))
+      PaidOrder(order, chargeId)
+    }
       .timeout(2.seconds) { PaymentError.TimedOut }
       .retry(transient)
       .mapError { OrderError.PaymentFailed(it) }
@@ -49,6 +54,14 @@ It reads as the business process: validate the cart, load the customer and price
   ```
 
 - `toApiError` maps every failure, including each `PaymentError`, to an HTTP-style error with nested exhaustive `when`s (chapter 2).
+
+## Retrying With A Payment Key
+
+Unlike [chapter 10](10-resilience.md), this provider deduplicates payments. We assume one payment per customer and order. The caller keeps the same order ID across retries and replays. The request ID can change for tracing. Using it as the payment key would make each replay look like a new payment. Using the amount alone would collapse distinct payments. For multiple payments on an order, give each logical payment its own stable ID.
+
+The schedule retries only `Unavailable` and `TimedOut`. In the lost-reply test, the gateway records the first debit and never answers. The second request uses the same key and returns the original charge ID. The test checks **two requests, one debit and one recorded step**. Reusing the key with a different token or amount raises `KeyConflict` (HTTP 409).
+
+The fake covers sequential calls in one process. With a real provider, verify atomic deduplication, payload checks and key lifetime. Reconcile unresolved payments before the key expires. Replaying the whole use case can still repeat fulfilment or email. Each external effect needs its own protection.
 
 ## Wiring It Into An Application
 
@@ -81,7 +94,7 @@ Test at three levels, each with plain functions:
 
    ```kotlin
    val result = PlaceOrderUseCase(services, config)(PlaceOrder("o-1", "alice", listOf(LineItem("book", 2)), "tok", express = true))
-   // Either.Right(OrderDto("o-1", 2_700, "EXP-ch-2700")), after one retried charge
+   // Either.Right(OrderDto("o-1", 2_700, "EXP-ch-1")), after one retried charge
    ```
 
 And callers of a use case don't need its services at all. `UseCase` is a `fun interface`, so a test stands in a lambda:
