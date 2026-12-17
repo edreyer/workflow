@@ -116,7 +116,7 @@ startWith { command: RegisterUserCommand ->
 }
 ```
 
-The block runs with an Arrow `Raise<E>` receiver, where `E` is the use case's error type. Return the state directly, and fail with `ensure`, `ensureNotNull`, `raise`, or `bind()`. Exceptions thrown by the block become `Failure.Unexpected`.
+The block runs with an Arrow `Raise<E>` receiver, where `E` is the use case's error type. Return the state directly, and fail with `ensure`, `ensureNotNull`, `raise`, or `bind()`. Non-fatal exceptions from the block become `Failure.Unexpected`. Caller cancellation propagates.
 
 If the block produces an `Either`, call `.bind()` on it. Returning the `Either` itself fails the use case with `Failure.Unexpected`, caused by a `WorkflowCompositionException`, instead of making the `Either` the state.
 
@@ -277,7 +277,7 @@ Combine them as needed:
 .result { requireEvent<UserRegisteredEvent>() }
 ```
 
-Exceptions thrown by the block become `Failure.Unexpected`.
+A missing required event fails during projection, after earlier steps have run. Keep data needed to authorize later work in [typed state](design-guidance.md#events). Non-fatal exceptions from projection become `Failure.Unexpected`. Caller cancellation propagates.
 
 ## Writing Workflows
 
@@ -401,7 +401,7 @@ A failed use case or step reports a `Failure<E>`:
 | Case | Meaning |
 | --- | --- |
 | `Failure.Raised(error)` | A step, `startWith`, or `result { }` raised `error`. |
-| `Failure.Unexpected(cause)` | Something threw: a step, `startWith`, a predicate, or `result { }`. This includes a step's own timeout (use `Workflow.timeout` to raise a typed error instead) and a `thenLaunch` timeout. A use case assembled wrongly, such as a missing `requireEvent` or a `startWith` that returned an `Either`, fails with a `WorkflowCompositionException` as the cause, so logs and summaries name it. |
+| `Failure.Unexpected(cause)` | A step, `startWith`, a predicate or `result` threw an exception. A missing required event or a `startWith` that returned an `Either` produces a `WorkflowCompositionException` as the cause. |
 
 The `errors` mapper receives the `Failure`, so its `when` is exhaustive with no `else`. Adding a case to `OrderError` is a compile error until the mapper handles it:
 
@@ -417,6 +417,8 @@ private fun toApiError(failure: Failure<OrderError>): ApiError =
 ```
 
 Execution short-circuits on failure. Later steps do not run after a step raises.
+
+If `withTimeout` expires inside `startWith`, a sequential step or `result` while the caller remains active, the mapper receives `Failure.Unexpected` with the original `TimeoutCancellationException`. Use `Workflow.timeout(duration) { error }` for a typed step deadline. A `thenLaunch` timeout is reported separately as a launched failure. If the caller cancels the use case or its enclosing deadline expires, cancellation propagates past the error mapper.
 
 The `errors` mapper should be total and non-throwing. If it throws, that exception propagates to the caller.
 
@@ -507,7 +509,11 @@ Options:
 | `onSummary` | `(UseCaseSummary) -> Unit` | none |
 | `launchTimeout` | A positive `Duration`, used by `thenLaunch` calls that pass no `timeout` | none |
 
-`onSummary` adds a listener that is called with a `UseCaseSummary` after every use case invocation, whatever the log level. Each call adds another listener. Listeners run on the caller's coroutine; exceptions they throw are logged and ignored.
+Each `onSummary` registration receives one `UseCaseSummary` when the pipeline succeeds or fails, whatever the log level. Listeners run on the caller's coroutine. Exceptions they throw are logged and ignored.
+
+- If `startWith` or `result` fails, the summary retains completed steps and `rootError.workflowId` is `null`.
+- If the error mapper throws, the summary describes the original pipeline failure before the mapper exception propagates.
+- Cancellation before the pipeline produces an outcome skips the summary. Count request starts separately if your metrics include cancelled requests.
 
 Log fields render as stable `key=value` pairs.
 

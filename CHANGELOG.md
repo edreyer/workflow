@@ -4,6 +4,8 @@
 
 See [Upgrading to v0.13.0](docs/migrations/0.13.0.md).
 
+- Fixed local `withTimeout` failures in `startWith` and `result`. Like named steps, these blocks now report `Failure.Unexpected` to the error mapper and produce a failure summary. Caller cancellation and enclosing deadlines still propagate.
+
 - The API is marked `@MustUseReturnValues`. With Kotlin 2.5 or later, ignoring a `Pipeline`, a step returned by a combinator such as `timeout` or `mapError`, the result of `withErrorMessages()`, or the `Either` a use case or step returns is a compiler warning. The ABI is unchanged.
 - Built with Kotlin 2.5.0. Projects that use the library need Kotlin 2.4 or later: a Kotlin compiler can read metadata at most one release newer than itself.
 - Added [recipes](docs/recipes/README.md) for Ktor, Spring Boot, Micrometer metrics, publishing domain events, transactions, blocking and Java callers, and validating input with impossible. The Micrometer, domain events and Java callers recipes are tests under `src/test/kotlin/io/liquidsoftware/workflow/recipes/`, and `RecipeSnippetsTest` keeps their pages in step with that code.

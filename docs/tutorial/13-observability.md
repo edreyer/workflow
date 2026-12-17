@@ -23,7 +23,7 @@ fun placeOrder(config: UseCaseConfig): UseCase<PlaceOrder, Failure<OrderError>, 
 
 ## Summaries
 
-`onSummary` is called after every invocation, whatever the log level, with a `UseCaseSummary`:
+`onSummary` receives a `UseCaseSummary` when the pipeline succeeds or fails, whatever the log level. Cancellation before an outcome skips the summary.
 
 | Property | What it tells you |
 | --- | --- |
@@ -75,7 +75,7 @@ A logging block that throws never changes the use case's result.
 ## What You Learned
 
 - `useCaseConfig { }` builds one config for the application; pass it to each use case.
-- `onSummary` receives a `UseCaseSummary` after every invocation, with the failing step's id.
+- `onSummary` reports the failing step's id when a step fails. A failure in `startWith` or `result` has no step id.
 - Error messages are redacted unless you call `withErrorMessages()`.
 - `.logging { }` adds explicit fields to the debug log.
 

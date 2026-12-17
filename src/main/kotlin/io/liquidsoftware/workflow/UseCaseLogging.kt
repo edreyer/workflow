@@ -71,8 +71,10 @@ public class UseCaseConfigBuilder internal constructor(private var config: UseCa
   }
 
   /**
-   * Calls [listener] with a [UseCaseSummary] after every invocation, for metrics or custom
-   * logging. Listeners run on the caller's coroutine; exceptions they throw are logged and ignored.
+   * Calls [listener] once when the pipeline produces a success or failure. If the error mapper
+   * throws, the listener receives a summary of the original failure before the exception propagates.
+   * Cancellation before an outcome skips the summary. Listeners run on the caller's coroutine.
+   * Exceptions they throw are logged and ignored.
    */
   public fun onSummary(listener: (UseCaseSummary) -> Unit) {
     config = config.copy(summaryListeners = config.summaryListeners + listener)

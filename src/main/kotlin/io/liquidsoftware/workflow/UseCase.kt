@@ -8,9 +8,12 @@ import arrow.core.raise.either
 import arrow.core.raise.ensure
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.slf4j.MDCContext
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -88,7 +91,8 @@ public fun <I, E, R, O> useCase(
 public class UseCaseBuilder<I, E> internal constructor() {
   /**
    * Converts public input into the first workflow state. The block is an Arrow [Raise] for [E], so
-   * validate with `ensure` or `ensureNotNull`. Thrown exceptions become [Failure.Unexpected].
+   * validate with `ensure` or `ensureNotNull`. Non-fatal exceptions, including a local
+   * `withTimeout` expiring, become [Failure.Unexpected]. Caller cancellation propagates.
    * Returning an `Either` instead of calling `bind()` on it fails with a [WorkflowCompositionException].
    */
   public fun <S> startWith(block: suspend Raise<E>.(input: I) -> S): Pipeline<I, E, S> {
@@ -318,7 +322,8 @@ public class Pipeline<I, E, S> internal constructor(
 
   /**
    * Projects the final state into the public output. The block is an Arrow [Raise], and its
-   * receiver also exposes the events and context collected by the pipeline.
+   * receiver also exposes the events and context collected by the pipeline. A timeout started
+   * inside this block becomes [Failure.Unexpected]. Caller cancellation propagates.
    */
   public fun <O> result(project: suspend ResultScope<S, E>.(state: S) -> O): UseCaseDefinition<I, E, S, O> =
     UseCaseDefinition(this, project, UseCaseLogging())
@@ -450,10 +455,20 @@ private class BranchStep(
   }
 }
 
+/** Run startWith or result with the same local timeout semantics as a named step. */
+private suspend inline fun <A> Raise<Failure<Any?>>.runBoundary(block: () -> A): A =
+  try {
+    catchingExceptions(block)
+  } catch (timeout: TimeoutCancellationException) {
+    // An enclosing deadline cancels this coroutine. A timeout inside the block leaves it active.
+    currentCoroutineContext().ensureActive()
+    raise(Failure.Unexpected(timeout))
+  }
+
 /** Runs the start of an appended pipeline, which converts its input into its first state. */
 private class StartStep(private val start: suspend Raise<Failure<Any?>>.(Any?) -> Any?) : PipelineStep {
   override suspend fun Raise<Failure<Any?>>.execute(state: Any?, run: PipelineRun): Any? =
-    catchingExceptions { start(state) }
+    runBoundary { start(state) }
 }
 
 private class ParallelSideEffectStep(
@@ -573,7 +588,7 @@ internal class UseCaseRunner<I, E, R, S, O>(
       val pipelineRun = PipelineRun(this, recorder, context, config.launchTimeout).also { runState = it }
       either {
         val pipeline = definition.pipeline
-        var state = catchingExceptions { pipeline.start(this, input) }
+        var state = runBoundary { pipeline.start(this, input) }
         for (step in pipeline.steps) {
           state = with(step) { execute(state, pipelineRun) }
         }
@@ -582,7 +597,7 @@ internal class UseCaseRunner<I, E, R, S, O>(
         finalResult = result
         @Suppress("UNCHECKED_CAST")
         val typed = result as WorkflowResult<S>
-        catchingExceptions { definition.project(ResultScope(RaisedErrors(this), typed), typed.state) }
+        runBoundary { definition.project(ResultScope(RaisedErrors(this), typed), typed.state) }
       }
     }
 
