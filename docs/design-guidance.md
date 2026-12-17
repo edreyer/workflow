@@ -143,7 +143,9 @@ Use `parallel(...)` when the workflows are side effects and the current state sh
 .parallel(sendReceiptEmail, publishPaymentEvent)
 ```
 
-Use `thenLaunch` only when the side effect does not need to complete before the main chain continues. Add `awaitLaunched()` if later steps need launched events/context; anything still running when the pipeline ends is awaited before `result { }` runs.
+Both parallel policies require independent effects. `FailFast` can cancel a wait after a remote system has accepted the request. When an effect depends on a decision, sequence it after that decision.
+
+Use `thenLaunch` for optional effects once their prerequisites have succeeded. [Save before sending a confirmation](tutorial/09-launched-work.md). Use `awaitLaunched()` to wait earlier in the chain. The use case waits for outstanding work before `result`, even if you omit `awaitLaunched()`.
 
 ## Events
 

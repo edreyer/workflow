@@ -16,6 +16,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -33,7 +34,6 @@ sealed interface Payment {
 sealed interface PaymentError {
   data object Declined : PaymentError
   data object Unavailable : PaymentError
-  data object TimedOut : PaymentError
   data object NeedsReconciliation : PaymentError
 }
 
@@ -42,8 +42,8 @@ class PaymentGateway(private vararg val responses: Response) {
   sealed interface Response
   data object Ok : Response
   data object Decline : Response
-  data object Busy : Response // the gateway says to try again
-  data object Crash : Response // the client throws
+  data object Busy : Response // explicitly refused before any debit
+  data object Crash : Response // simulate a client bug
   data class Slow(val by: Duration) : Response
 
   var debits = 0
@@ -53,35 +53,29 @@ class PaymentGateway(private vararg val responses: Response) {
 
   context(_: Raise<PaymentError>)
   suspend fun charge(order: Order): String {
-    when (val response = responses.getOrElse(calls++) { Ok }) {
-      Ok -> Unit
+    val response = responses.getOrElse(calls++) { Ok }
+    when (response) {
+      Ok, is Slow -> debits++
       Decline -> raise(PaymentError.Declined)
       Busy -> raise(PaymentError.Unavailable)
-      Crash -> error("connection reset")
-      is Slow -> {
-        debits++
-        delay(response.by)
-      }
+      Crash -> error("client defect")
     }
-    if (responses.getOrNull(calls - 1) !is Slow) debits++
+    if (response is Slow) delay(response.by) // the charge already happened
     return "ch-${order.id}-$calls"
   }
 }
 
-// Retry exceptions and transient errors, at most twice, backing off from 200 ms. A decline is a decision: don't retry it.
+// No provider deduplication. Only retry a known refusal before the debit.
 val transient: Schedule<Failure<PaymentError>, *> =
   Schedule.exponential<Failure<PaymentError>>(200.milliseconds)
     .and(Schedule.recurs(2))
-    .doWhile { failure, _ ->
-      failure is Failure.Unexpected || failure == Failure.Raised(PaymentError.Unavailable) ||
-        failure == Failure.Raised(PaymentError.TimedOut)
-    }
+    .doWhile { failure, _ -> failure == Failure.Raised(PaymentError.Unavailable) }
 
 fun chargeCard(gateway: PaymentGateway): Workflow<Order, PaidOrder, PaymentError> =
   workflow<Order, PaidOrder, PaymentError>("charge-card") { order ->
     PaidOrder(order, Payment.Charged(gateway.charge(order)))
   }
-    .timeout(2.seconds) { PaymentError.TimedOut } // each attempt gets 2 seconds
+    .timeout(2.seconds) { PaymentError.NeedsReconciliation }
     .retry(transient)
     // Large declined orders go to manual review instead of failing. Other errors stay errors.
     .recover { order, error ->
@@ -120,7 +114,7 @@ class Ch10ResilienceTest {
   fun `an unexpected client defect is never retried`() = runTest {
     val gateway = PaymentGateway(PaymentGateway.Crash)
 
-    kotlin.test.assertIs<Failure.Unexpected>(placeOrder(gateway)(order).leftOrNull())
+    assertIs<Failure.Unexpected>(placeOrder(gateway)(order).leftOrNull())
     assertEquals(1, gateway.calls)
   }
 

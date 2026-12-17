@@ -23,7 +23,8 @@ import kotlin.time.Duration.Companion.seconds
 // Tutorial chapter 9: docs/tutorial/09-launched-work.md
 
 data class Order(val id: String, val email: String)
-data class OrderConfirmation(val orderId: String, val emailed: Boolean)
+data class DeliveryEstimate(val orderId: String, val days: Int)
+data class OrderConfirmation(val orderId: String, val deliveryDays: Int, val emailed: Boolean)
 
 data class ConfirmationEmailed(val orderId: String) : Event
 data class AuditRecorded(val orderId: String) : Event
@@ -45,14 +46,15 @@ class Orders(private val reject: Boolean = false) {
 class Mailer(private val latencySeconds: Int = 1, private val down: Boolean = false) {
   val sent = mutableListOf<String>()
 
+  context(_: Raise<OrderError>)
   suspend fun send(to: String) {
     delay(latencySeconds.seconds)
-    check(!down) { "mail server unavailable" }
+    ensure(!down) { OrderError.MailUnavailable }
     sent += to
   }
 }
 
-fun sendConfirmation(mailer: Mailer): Workflow<Order, Unit, Nothing> =
+fun sendConfirmation(mailer: Mailer): Workflow<Order, Unit, OrderError> =
   workflow("send-confirmation") { order ->
     mailer.send(order.email)
     emit(ConfirmationEmailed(order.id))
@@ -68,14 +70,18 @@ fun placeOrder(
 ): UseCase<Order, Failure<OrderError>, OrderConfirmation> =
   useCase("PlaceOrder", config = config) {
     startWith { order -> order }
-      // Later steps don't wait for launched work.
-      .thenLaunch(sendConfirmation(mailer), timeout = 2.seconds)
       .then("save-order") { order -> orders.save(order) }
-      // Wait here when a later step or the result needs the launched work's events.
-      .awaitLaunched()
-      .result { order -> OrderConfirmation(order.id, emailed = events.any { it is ConfirmationEmailed }) }
+      .thenLaunch(sendConfirmation(mailer), timeout = 2.seconds)
+      .then("estimate-delivery") { order ->
+        delay(200)
+        DeliveryEstimate(order.id, days = 3)
+      }
+      .result { estimate ->
+        OrderConfirmation(estimate.orderId, estimate.days, emailed = events.any { it is ConfirmationEmailed })
+      }
   }
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class Ch09LaunchedWorkTest {
   private val order = Order("o-1", "person@example.com")
 
@@ -91,7 +97,7 @@ class Ch09LaunchedWorkTest {
 
   @Test
   fun `launched work runs alongside later steps`() = runTest {
-    assertEquals(Either.Right(OrderConfirmation("o-1", emailed = true)), placeOrder(Mailer())(order))
+    assertEquals(Either.Right(OrderConfirmation("o-1", 3, emailed = true)), placeOrder(Mailer())(order))
     assertEquals(1_200, currentTime) // save first, then overlap the send with independent work
   }
 
@@ -100,13 +106,13 @@ class Ch09LaunchedWorkTest {
     val summaries = mutableListOf<UseCaseSummary>()
     val config = useCaseConfig { onSummary { summaries += it } }
 
-    assertEquals(Either.Right(OrderConfirmation("o-1", emailed = false)), placeOrder(Mailer(down = true), config)(order))
+    assertEquals(Either.Right(OrderConfirmation("o-1", 3, emailed = false)), placeOrder(Mailer(down = true), config)(order))
     assertEquals(listOf("thenLaunch failure send-confirmation (MailUnavailable)"), summaries.single().launchedFailures)
   }
 
   @Test
   fun `a launched timeout is reported as a launched failure`() = runTest {
-    val result = useCase<Order, Nothing, List<Event>>("PlaceOrder") {
+    val result = useCase<Order, OrderError, List<Event>>("PlaceOrder") {
       startWith { order -> order }
         .thenLaunch(sendConfirmation(Mailer(latencySeconds = 5)), timeout = 2.seconds)
         .result { events }
@@ -119,7 +125,7 @@ class Ch09LaunchedWorkTest {
   }
 
   @Test
-  fun `launchTimeout in the config bounds launched work that passes no timeout`() = runTest {
+  fun `launchTimeout sets the default for work that passes no timeout`() = runTest {
     val config = useCaseConfig { launchTimeout(1.seconds) }
     val audited = useCase<Order, Nothing, Int>("PlaceOrder", config = config) {
       startWith { order -> order }

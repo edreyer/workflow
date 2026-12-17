@@ -10,7 +10,7 @@ The payment gateway is a network call. Sometimes it's slow, sometimes it's busy,
 sealed interface PaymentError {
   data object Declined : PaymentError
   data object Unavailable : PaymentError
-  data object TimedOut : PaymentError
+  data object NeedsReconciliation : PaymentError
 }
 ```
 
@@ -22,16 +22,13 @@ sealed interface PaymentError {
 val transient: Schedule<Failure<PaymentError>, *> =
   Schedule.exponential<Failure<PaymentError>>(200.milliseconds)
     .and(Schedule.recurs(2))
-    .doWhile { failure, _ ->
-      failure is Failure.Unexpected || failure == Failure.Raised(PaymentError.Unavailable) ||
-        failure == Failure.Raised(PaymentError.TimedOut)
-    }
+    .doWhile { failure, _ -> failure == Failure.Raised(PaymentError.Unavailable) }
 
 fun chargeCard(gateway: PaymentGateway): Workflow<Order, PaidOrder, PaymentError> =
   workflow<Order, PaidOrder, PaymentError>("charge-card") { order ->
     PaidOrder(order, Payment.Charged(gateway.charge(order)))
   }
-    .timeout(2.seconds) { PaymentError.TimedOut }
+    .timeout(2.seconds) { PaymentError.NeedsReconciliation }
     .retry(transient)
     .recover { order, error ->
       if (error == PaymentError.Declined && order.total >= 10_000) PaidOrder(order, Payment.PendingReview) else raise(error)
@@ -40,7 +37,7 @@ fun chargeCard(gateway: PaymentGateway): Workflow<Order, PaidOrder, PaymentError
 
 ### `timeout`
 
-`timeout(2.seconds) { PaymentError.TimedOut }` cancels the step after two seconds and raises `TimedOut`, a typed error you can map and retry. A `withTimeout` inside the step's own block would instead fail as `Failure.Unexpected`.
+The provider in this chapter cannot deduplicate payments. It may have debited the card before the response times out. `timeout(2.seconds) { PaymentError.NeedsReconciliation }` gives that unknown outcome a type. The caller should look up the payment with the provider before deciding whether to charge again. A plain `withTimeout` inside the step would surface as `Failure.Unexpected`.
 
 ### `retry`
 
@@ -48,11 +45,9 @@ fun chargeCard(gateway: PaymentGateway): Workflow<Order, PaidOrder, PaymentError
 
 - `Schedule.exponential(200.milliseconds)` waits 200 ms, then 400 ms, and so on.
 - `.and(Schedule.recurs(2))` stops after two retries, three attempts in all.
-- `.doWhile { failure, _ -> }` retries only exceptions, `Unavailable`, and `TimedOut`. A decline is a decision, so retrying it would only annoy the bank.
+- `.doWhile` retries only `Unavailable`. Here the provider explicitly refused the request before any debit. Only use that error when the provider gives you that guarantee. A decline, a missing reply or an unexpected exception stops automatic retries.
 
-When the schedule stops, the step fails with the last failure. Only the successful attempt's events are kept, and the step is recorded once, with its total duration.
-
-**Retrying a real charge requires care.** A gateway can charge the card even if the response times out. The tutorial uses a scripted gateway. With a real provider, reuse the same idempotency key for every attempt at that payment. If the provider cannot deduplicate requests, reconcile an unknown outcome before charging again.
+Workflow records the logical step once and keeps only the successful attempt's events. To see how many debits occurred, check the provider. [Chapter 14](14-putting-it-together.md#retrying-with-a-payment-key) shows when retrying a timeout can be safe.
 
 ### `recover`
 
@@ -73,8 +68,12 @@ The combinators read outside-in, like function calls:
 Schedule delays use `delay`, so tests under `runTest` skip them. The test gateway answers each call with a scripted response:
 
 ```kotlin
-val gateway = PaymentGateway(PaymentGateway.Busy, PaymentGateway.Crash)
+val gateway = PaymentGateway(PaymentGateway.Busy, PaymentGateway.Busy)
 placeOrder(gateway)(order) // Either.Right(Payment.Charged("ch-o-1-3")) after three calls
+
+val slow = PaymentGateway(PaymentGateway.Slow(5.seconds))
+placeOrder(slow)(order) // Either.Left(Failure.Raised(PaymentError.NeedsReconciliation))
+// slow.calls == 1, slow.debits == 1
 
 placeOrder(PaymentGateway(PaymentGateway.Decline))(order) // Either.Left(Failure.Raised(PaymentError.Declined)), one call
 ```
@@ -82,7 +81,7 @@ placeOrder(PaymentGateway(PaymentGateway.Decline))(order) // Either.Left(Failure
 ## What You Learned
 
 - `timeout(duration) { error }` turns a slow step into a typed error.
-- `retry(schedule)` retries what the schedule allows, using Arrow's `Schedule`. Retry outages, not decisions.
+- `retry(schedule)` retries what the schedule allows, using Arrow's `Schedule`. Retry a payment only when repeating it is safe.
 - `recover { input, error -> }` handles raised errors with a fallback or a new error.
 - The order of the combinators decides what each one covers.
 

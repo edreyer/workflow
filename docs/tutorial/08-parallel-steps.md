@@ -53,6 +53,8 @@ A failing branch fails the use case. The `policy` parameter decides what happens
 - `ParallelErrorPolicy.WaitAll`, the default, waits for every branch and fails with the first error in parameter order.
 - `ParallelErrorPolicy.FailFast` cancels the remaining branches on the first failure. Use it when the other branches are expensive or pointless once one fails.
 
+Neither policy rolls back an external effect. Suppose the warehouse accepts a notification, payment then fails, and `FailFast` cancels the wait for the warehouse acknowledgement. The notification can still arrive even if its step is absent from the summary. If only paid orders should ship, make the notification consume a `PaidOrder` and run it **after** payment.
+
 ## Naming A Join
 
 The top-level `parallelJoin` function builds a step instead of adding to a pipeline. Name a join to reuse it, or to test it on its own:

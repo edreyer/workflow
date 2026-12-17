@@ -65,6 +65,7 @@ sealed interface PaymentError {
   data object Declined : PaymentError
   data object Unavailable : PaymentError
   data object TimedOut : PaymentError
+  data object KeyConflict : PaymentError
 }
 
 data class ApiError(val status: Int, val code: String)
@@ -75,6 +76,7 @@ fun toApiError(failure: Failure<OrderError>): ApiError = when (failure) {
     is OrderError.UnknownProduct -> ApiError(404, "unknown-product")
     OrderError.UnknownCustomer -> ApiError(404, "unknown-customer")
     is OrderError.PaymentFailed -> when (error.error) {
+      PaymentError.KeyConflict -> ApiError(409, "payment-conflict")
       PaymentError.Declined -> ApiError(402, "payment-declined")
       PaymentError.Unavailable, PaymentError.TimedOut -> ApiError(503, "payment-unavailable")
     }
@@ -95,20 +97,31 @@ class Customers(private val known: Map<String, Customer>) {
   fun find(id: String): Customer = ensureNotNull(known[id]) { OrderError.UnknownCustomer }
 }
 
+// One payment per order, scoped to the customer.
+data class PaymentKey(val customerId: String, val orderId: String)
+
+// A fake provider for sequential retries and replays within a test.
 class PaymentGateway(private var unavailableFor: Int = 0, private val loseFirstReply: Boolean = false) {
   var requests = 0
     private set
-  var debits = 0
-    private set
+  private class Charge(val token: String, val amount: Long, val id: String)
+  private val charges = mutableMapOf<PaymentKey, Charge>()
+  val debits: Int get() = charges.size
 
   context(_: Raise<PaymentError>)
-  suspend fun charge(cardToken: String, amount: Long): String {
+  suspend fun charge(key: PaymentKey, cardToken: String, amount: Long): String {
     requests++
+    val previous = charges[key]
+    if (previous != null) {
+      ensure(previous.token == cardToken && previous.amount == amount) { PaymentError.KeyConflict }
+      return previous.id
+    }
     ensure(unavailableFor-- <= 0) { PaymentError.Unavailable }
     ensure(cardToken != "declined") { PaymentError.Declined }
-    debits++
+    val id = "ch-${debits + 1}"
+    charges[key] = Charge(cardToken, amount, id)
     if (loseFirstReply && requests == 1) awaitCancellation()
-    return "ch-$debits"
+    return id
   }
 }
 
@@ -130,11 +143,14 @@ val memberDiscount: Workflow<PricedOrder, PricedOrder, Nothing> =
 
 private val transient = Schedule.exponential<Failure<PaymentError>>(100.milliseconds)
   .and(Schedule.recurs(2))
-  .doWhile { failure, _ -> failure != Failure.Raised(PaymentError.Declined) }
+  .doWhile { failure, _ ->
+    failure == Failure.Raised(PaymentError.Unavailable) || failure == Failure.Raised(PaymentError.TimedOut)
+  }
 
 fun chargeCard(gateway: PaymentGateway): Workflow<PricedOrder, PaidOrder, OrderError> =
   workflow<PricedOrder, PaidOrder, PaymentError>("charge-card") { order ->
-    val chargeId = gateway.charge(order.cart.cardToken, order.total)
+    val key = PaymentKey(order.customer.id, order.cart.orderId)
+    val chargeId = gateway.charge(key, order.cart.cardToken, order.total)
     emit(OrderPaid(order.customer.id, chargeId))
     PaidOrder(order, chargeId)
   }
