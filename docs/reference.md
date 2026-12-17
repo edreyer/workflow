@@ -248,6 +248,8 @@ A launched failure or timeout never fails the use case. Each one is recorded as 
 
 If a launched step cancels its own job while the caller remains active, the launch fails with the generic message `An exception occurred`. The main result or rejection stands. The step waits for child coroutines attached to its job before collecting events. A worker defect that fails that job is reported as a launched failure. Detached jobs are outside this scope.
 
+For a typed failure, raise from the step itself. If a nested worker computes a typed result, await it and handle it in the step. Calling `raise` inside a separate `launch { ... }` can cancel only that worker and leave the step successful.
+
 Launched work runs inside the use case invocation, so later steps don't wait for it but the use case does. `invoke` returns only after every launched step has finished, on the failure path too: when a later step fails, launched work is not cancelled, and the failed result waits for it. Without a `timeout` that wait is unbounded, so pass one for anything that talks to the network. Cancelling the caller cancels launched work too.
 
 ## Result Projection
