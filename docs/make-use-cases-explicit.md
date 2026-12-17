@@ -25,38 +25,30 @@ As an application grows, those business flows often get fragmented across servic
 ## Example
 
 ```kotlin
-val processOrder: UseCase<ProcessOrderCommand, Failure<OrderError>, OrderReceipt> = useCase(name = "ProcessOrder") {
-  startWith { command ->
-    OrderDraft(
-      orderId = command.orderId,
-      customerId = command.customerId,
-      items = command.items,
-      shippingAddress = command.shippingAddress,
-    )
+val processOrder: UseCase<ProcessOrder, ApiError, OrderReceipt> =
+  useCase(name = "ProcessOrder", errors = ::toApiError) {
+    startWith { command -> OrderDraft(command.orderId, command.items, command.paymentToken) }
+      .then(validateOrder)
+      .parallelJoin(calculateSubtotal, calculateTax) { subtotal, tax ->
+        PricedOrder(order = this, subtotal = subtotal.amount, tax = tax.amount)
+      }
+      .then(checkInventory)
+      .then(capturePayment)
+      .then(prepareShipment)
+      .thenLaunch(sendConfirmation)
+      .result { shipment -> OrderReceipt(shipment.paid.orderId, shipment.paid.total, shipment.trackingNumber) }
   }
-    .then(validateOrder)
-    .parallelJoin(calculateSubtotal, calculateTax) { subtotal, tax ->
-      PricedOrder(
-        order = this, // the validated order
-        subtotal = subtotal.amount,
-        tax = tax.amount,
-        total = subtotal.amount + tax.amount,
-      )
-    }
-    .then(checkInventory(inventory)) // records inventoryAvailable on the order
-    .then(processPayment(payments))
-    .thenIf(prepareShipment(shipping)) { order -> order.inventoryAvailable }
-    .result { order -> order.toReceipt() }
-}
 ```
 
-This reads like the use case itself:
+The [executable example](../src/test/kotlin/io/liquidsoftware/workflow/OrderProcessingExampleTest.kt) follows the shop’s checkout policy.
 
 1. Start from a command.
 2. Validate the order.
 3. Calculate subtotal and tax in parallel.
-4. Check inventory, then process the payment.
-5. Prepare shipment only if the items are in stock.
+4. Stop if anything is out of stock. Otherwise, capture payment.
+5. Prepare the shipment once payment succeeds, then send confirmation.
+
+The [state types](design-guidance.md#model-prerequisites-as-types) make that order explicit. Removing the inventory check leaves a `PricedOrder` where payment requires an `InStockOrder`. Kotlin catches the mistake when you compile.
 
 ## Advantages
 
