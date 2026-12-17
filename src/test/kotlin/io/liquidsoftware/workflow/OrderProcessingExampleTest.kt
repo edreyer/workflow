@@ -2,14 +2,13 @@ package io.liquidsoftware.workflow
 
 import arrow.core.Either
 import arrow.core.raise.Raise
-import arrow.core.raise.context.ensure
+import arrow.core.raise.ensure
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertTrue
 
 /**
  * The order-processing example from the docs, kept compiling and passing.
@@ -18,7 +17,7 @@ class OrderProcessingExampleTest {
 
   // Input and output
   data class ProcessOrder(val orderId: UUID, val items: List<OrderItem>, val paymentToken: String)
-  data class OrderReceipt(val orderId: UUID, val total: Double, val trackingNumber: String?)
+  data class OrderReceipt(val orderId: UUID, val total: Double, val trackingNumber: String)
   data class OrderItem(val sku: String, val quantity: Int, val price: Double)
 
   // State
@@ -30,10 +29,13 @@ class OrderProcessingExampleTest {
     val order: ValidatedOrder,
     val subtotal: Double,
     val tax: Double,
-    val inventoryAvailable: Boolean = false,
   ) {
     val total: Double get() = subtotal + tax
   }
+
+  private class InStockOrder(val priced: PricedOrder)
+  private class PaidOrder(val orderId: UUID, val total: Double, val itemCount: Int)
+  private class Shipment(val paid: PaidOrder, val trackingNumber: String)
 
   // Events
   data class OrderValidated(val orderId: UUID) : BaseEvent()
@@ -44,6 +46,7 @@ class OrderProcessingExampleTest {
   // Errors
   sealed interface OrderError {
     data object EmptyOrder : OrderError
+    data object OutOfStock : OrderError
     data class PaymentDeclined(val reason: String) : OrderError
   }
 
@@ -65,50 +68,66 @@ class OrderProcessingExampleTest {
   }
 
   // Domain services: plain Kotlin and Arrow, with no dependency on this library.
-  class InventoryService {
+  private class InventoryService {
     suspend fun isAvailable(order: PricedOrder): Boolean {
       delay(100) // inventory service call
-      return order.order.items.isNotEmpty()
+      return order.order.items.none { it.sku == "sold-out" }
     }
   }
 
-  class PaymentService {
-    context(_: Raise<OrderError>)
-    suspend fun capture(order: PricedOrder): Double {
+  private class PaymentService {
+    var attempts = 0
+
+    context(errors: Raise<OrderError>)
+    suspend fun capture(confirmed: InStockOrder): PaidOrder {
+      attempts++
       delay(150) // payment gateway call
-      ensure(order.order.paymentToken != "declined") { OrderError.PaymentDeclined("card declined") }
-      return order.total
+      val order = confirmed.priced.order
+      if (order.paymentToken == "declined") errors.raise(OrderError.PaymentDeclined("card declined"))
+      return PaidOrder(order.orderId, confirmed.priced.total, order.items.size)
+    }
+  }
+
+  private class ShippingService {
+    var shipments = 0
+
+    suspend fun prepare(paid: PaidOrder): Shipment {
+      shipments++
+      delay(50) // warehouse service call
+      return Shipment(paid, "TRACK-${paid.orderId.toString().take(8)}")
     }
   }
 
   private val inventory = InventoryService()
   private val payments = PaymentService()
+  private val shipping = ShippingService()
 
-  private val checkInventory = workflow<PricedOrder, PricedOrder, Nothing>("check-inventory") { order ->
-    order.copy(inventoryAvailable = inventory.isAvailable(order))
+  private val checkInventory = workflow<PricedOrder, InStockOrder, OrderError>("check-inventory") { priced ->
+    ensure(inventory.isAvailable(priced)) { OrderError.OutOfStock }
+    InStockOrder(priced)
   }
 
-  private val capturePayment = workflow<PricedOrder, Unit, OrderError>("capture-payment") { order ->
-    emit(PaymentCaptured(order.order.orderId, payments.capture(order)))
+  private val capturePayment = workflow<InStockOrder, PaidOrder, OrderError>("capture-payment") { confirmed ->
+    val paid = payments.capture(confirmed)
+    emit(PaymentCaptured(paid.orderId, paid.total))
+    paid
   }
 
-  private val notifyWarehouse = workflow<PricedOrder, Unit, Nothing>("notify-warehouse") { order ->
-    delay(50) // warehouse service call
+  private val prepareShipment = workflow<PaidOrder, Shipment, Nothing>("prepare-shipment") { paid ->
+    val shipment = shipping.prepare(paid)
+    emit(ShipmentPrepared(paid.orderId, shipment.trackingNumber))
+    shipment
   }
 
-  private val prepareShipment = workflow<PricedOrder, PricedOrder, Nothing>("prepare-shipment") { order ->
-    emit(ShipmentPrepared(order.order.orderId, "TRACK-${order.order.orderId.toString().take(8)}"))
-    order
-  }
-
-  private val sendConfirmation = workflow<PricedOrder, Unit, Nothing>("send-confirmation") { order ->
-    emit(ConfirmationSent(order.order.orderId))
+  private val sendConfirmation = workflow<Shipment, Unit, Nothing>("send-confirmation") { shipment ->
+    emit(ConfirmationSent(shipment.paid.orderId))
   }
 
   private fun toApiError(failure: Failure<OrderError>): ApiError =
     when (failure) {
       is Failure.Raised -> when (failure.error) {
         OrderError.EmptyOrder -> ApiError(400, "empty-order")
+        OrderError.OutOfStock -> ApiError(409, "out-of-stock")
         is OrderError.PaymentDeclined -> ApiError(402, "payment-declined")
       }
       is Failure.Unexpected -> ApiError(500, "internal")
@@ -123,14 +142,12 @@ class OrderProcessingExampleTest {
           PricedOrder(order = this, subtotal = subtotal.amount, tax = tax.amount) // `this` is the ValidatedOrder
         }
         .then(checkInventory)
-        .parallel(capturePayment, notifyWarehouse)
-        .thenIf(prepareShipment) { order -> order.inventoryAvailable }
+        .then(capturePayment)
+        .then(prepareShipment)
         .thenLaunch(sendConfirmation)
-        .result { order ->
-          OrderReceipt(order.order.orderId, order.total, events.lastEvent<ShipmentPrepared>()?.trackingNumber)
-        }
+        .result { shipment -> OrderReceipt(shipment.paid.orderId, shipment.paid.total, shipment.trackingNumber) }
         .logging {
-          success { (order) -> field("itemCount", order.order.items.size) }
+          success { (shipment) -> field("itemCount", shipment.paid.itemCount) }
           failure { failure -> field("unexpected", failure is Failure.Unexpected) }
         }
     }
@@ -143,12 +160,30 @@ class OrderProcessingExampleTest {
 
     val receipt = assertIs<Either.Right<OrderReceipt>>(processOrder(ProcessOrder(orderId, items, "tok"))).value
 
-    assertTrue(receipt.trackingNumber!!.startsWith("TRACK-"))
+    assertEquals("TRACK-${orderId.toString().take(8)}", receipt.trackingNumber)
+    assertEquals(1, payments.attempts)
+    assertEquals(1, shipping.shipments)
   }
 
   @Test
-  fun `maps application errors to the API error`() = runTest {
+  fun `unavailable stock stops checkout before payment`() = runTest {
+    val unavailable = listOf(OrderItem("sold-out", 1, 10.00))
+    val result = processOrder(ProcessOrder(UUID.randomUUID(), unavailable, "tok"))
+    assertEquals(Either.Left(ApiError(409, "out-of-stock")), result)
+    assertEquals(0, payments.attempts)
+    assertEquals(0, shipping.shipments)
+  }
+
+  @Test
+  fun `empty orders stop before payment`() = runTest {
     assertEquals(Either.Left(ApiError(400, "empty-order")), processOrder(ProcessOrder(UUID.randomUUID(), emptyList(), "tok")))
+    assertEquals(0, payments.attempts)
+  }
+
+  @Test
+  fun `a declined payment stops checkout before shipment`() = runTest {
     assertEquals(Either.Left(ApiError(402, "payment-declined")), processOrder(ProcessOrder(UUID.randomUUID(), items, "declined")))
+    assertEquals(1, payments.attempts)
+    assertEquals(0, shipping.shipments)
   }
 }

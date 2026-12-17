@@ -52,7 +52,8 @@ Prefer explicit state types for meaningful transitions:
 data class OrderDraft(...)
 data class ValidatedOrder(...)
 data class PricedOrder(...)
-data class PaidOrder(...)
+class InStockOrder(val priced: PricedOrder)
+class PaidOrder(...)
 ```
 
 Any type can be workflow state; no marker interface is needed. This makes the flow easier to read and gives the compiler more useful boundaries: each pipeline call returns a pipeline typed by the last step's output, so the compiler checks that each step accepts the previous step's output. Avoid using one large mutable state object that every step edits in place.
@@ -64,6 +65,29 @@ Good workflow state is:
 - free of framework types
 - named in domain language
 - large enough to describe the transition, but not a dumping ground
+
+### Model prerequisites as types
+
+Suppose a shop requires stock confirmation before it charges a card. If checking inventory returns another `PricedOrder` with a Boolean flag, the pipeline still compiles when someone removes the check. Give the successful check a distinct output and make payment require it.
+
+```kotlin
+private val checkInventory = workflow<PricedOrder, InStockOrder, OrderError>("check-inventory") { priced ->
+  ensure(inventory.isAvailable(priced)) { OrderError.OutOfStock }
+  InStockOrder(priced)
+}
+
+private val capturePayment = workflow<InStockOrder, PaidOrder, OrderError>("capture-payment") { confirmed ->
+  val paid = payments.capture(confirmed)
+  emit(PaymentCaptured(paid.orderId, paid.total))
+  paid
+}
+```
+
+Try removing `.then(checkInventory)` in [OrderProcessingExampleTest](../src/test/kotlin/io/liquidsoftware/workflow/OrderProcessingExampleTest.kt). The next step requires an `InStockOrder`, but the pipeline still holds a `PricedOrder`. Restore the check and try an unavailable item. The use case returns a typed rejection before calling the payment service. Shipping likewise requires a `PaidOrder`.
+
+Use `guard` when a check can stop the flow and later steps need only the original state. Introduce a new type when a later step should be impossible to wire in without the check.
+
+Kotlin checks the types you connect. Restrict who can construct a confirmed order if its origin matters. Checking availability alone does not reserve stock. The same confirmed order can also be passed to payment twice. For retries, use a stable key that the payment provider deduplicates for that operation.
 
 ## Designing Workflow Steps
 
