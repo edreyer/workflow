@@ -144,7 +144,11 @@ val chargeCard = workflow<PricedOrder, PaidOrder, PaymentError>("charge-card") {
   }
 ```
 
+A timeout can leave the outcome of a charge unknown. Only retry if the provider can safely handle a repeated request, for example by deduplicating the same payment key across attempts.
+
 ## Composing Steps
+
+In this [checkout example](src/test/kotlin/io/liquidsoftware/workflow/OrderProcessingExampleTest.kt), the shop requires stock confirmation before payment and a successful payment before shipment. Each prerequisite has its own [state type](docs/design-guidance.md#model-prerequisites-as-types).
 
 ```kotlin
 val processOrder: UseCase<ProcessOrder, ApiError, OrderReceipt> =
@@ -155,10 +159,10 @@ val processOrder: UseCase<ProcessOrder, ApiError, OrderReceipt> =
         PricedOrder(order = this, subtotal = subtotal.amount, tax = tax.amount)
       }
       .then(checkInventory)
-      .parallel(capturePayment, notifyWarehouse)
-      .thenIf(prepareShipment) { order -> order.inventoryAvailable }
+      .then(capturePayment)
+      .then(prepareShipment)
       .thenLaunch(sendConfirmation)
-      .result { order -> OrderReceipt(order.order.orderId, order.total) }
+      .result { shipment -> OrderReceipt(shipment.paid.orderId, shipment.paid.total, shipment.trackingNumber) }
   }
 ```
 
@@ -216,6 +220,7 @@ Error types are your own. Steps raise them, usually from a sealed hierarchy with
 ```kotlin
 sealed interface OrderError {
   data object EmptyOrder : OrderError
+  data object OutOfStock : OrderError
   data class PaymentDeclined(val reason: String) : OrderError
 }
 ```
@@ -230,9 +235,10 @@ The `errors` mapper receives a `Failure<OrderError>`: either `Failure.Raised(err
 
 ```kotlin
 fun toApiError(failure: Failure<OrderError>): ApiError = when (failure) {
-  is Failure.Raised -> when (val error = failure.error) {
+  is Failure.Raised -> when (failure.error) {
     OrderError.EmptyOrder -> ApiError(400, "empty-order")
-    is OrderError.PaymentDeclined -> ApiError(402, error.reason)
+    OrderError.OutOfStock -> ApiError(409, "out-of-stock")
+    is OrderError.PaymentDeclined -> ApiError(402, "payment-declined")
   }
   is Failure.Unexpected -> ApiError(500, "internal")
 }

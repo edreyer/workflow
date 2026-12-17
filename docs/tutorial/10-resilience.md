@@ -52,6 +52,8 @@ fun chargeCard(gateway: PaymentGateway): Workflow<Order, PaidOrder, PaymentError
 
 When the schedule stops, the step fails with the last failure. Only the successful attempt's events are kept, and the step is recorded once, with its total duration.
 
+**Retrying a real charge requires care.** A gateway can charge the card even if the response times out. The tutorial uses a scripted gateway. With a real provider, reuse the same idempotency key for every attempt at that payment. If the provider cannot deduplicate requests, reconcile an unknown outcome before charging again.
+
 ### `recover`
 
 `recover { input, error -> }` handles a raised error: return an output instead, or raise an error. Here a large declined order goes to manual review, and everything else stays an error. `recover` never sees exceptions, so a bug can't turn into a fallback.
