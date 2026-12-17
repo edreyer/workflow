@@ -22,6 +22,7 @@ import io.liquidsoftware.workflow.timeout
 import io.liquidsoftware.workflow.useCase
 import io.liquidsoftware.workflow.useCaseConfig
 import io.liquidsoftware.workflow.workflow
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -94,12 +95,20 @@ class Customers(private val known: Map<String, Customer>) {
   fun find(id: String): Customer = ensureNotNull(known[id]) { OrderError.UnknownCustomer }
 }
 
-class PaymentGateway(private var unavailableFor: Int = 0) {
+class PaymentGateway(private var unavailableFor: Int = 0, private val loseFirstReply: Boolean = false) {
+  var requests = 0
+    private set
+  var debits = 0
+    private set
+
   context(_: Raise<PaymentError>)
   suspend fun charge(cardToken: String, amount: Long): String {
+    requests++
     ensure(unavailableFor-- <= 0) { PaymentError.Unavailable }
     ensure(cardToken != "declined") { PaymentError.Declined }
-    return "ch-$amount"
+    debits++
+    if (loseFirstReply && requests == 1) awaitCancellation()
+    return "ch-$debits"
   }
 }
 
@@ -208,7 +217,7 @@ class Ch14PuttingItTogetherTest {
 
     val result = useCase(PlaceOrder("o-1", "alice", listOf(LineItem("book", 2)), "tok", express = true))
 
-    assertEquals(Either.Right(OrderDto("o-1", 2_700, "EXP-ch-2700")), result)
+    assertEquals(Either.Right(OrderDto("o-1", 2_700, "EXP-ch-1")), result)
     assertEquals(listOf("alice@example.com: Your order is on its way"), services.mailer.sent)
     assertEquals(
       setOf(
@@ -217,6 +226,42 @@ class Ch14PuttingItTogetherTest {
       ),
       summaries.single().executions.map { it.workflowId }.toSet(),
     )
+  }
+
+  @Test
+  fun `retry after a lost reply reuses the original charge`() = runTest {
+    val gateway = PaymentGateway(loseFirstReply = true)
+    val run = placeOrder(services(gateway), config)
+    val result = run(PlaceOrder("o-1", "bob", listOf(LineItem("pen", 1)), "tok"))
+
+    assertEquals(2, gateway.requests)
+    assertEquals(1, gateway.debits)
+    assertEquals(Either.Right(OrderDto("o-1", 250, "STD-ch-1")), result)
+    assertEquals(1, summaries.single().executions.count { it.workflowId == "charge-card" })
+  }
+
+  @Test
+  fun `replays reuse a charge while equal amounts on different orders charge separately`() = runTest {
+    val gateway = PaymentGateway()
+    val run = placeOrder(services(gateway), config)
+    val command = PlaceOrder("o-1", "bob", listOf(LineItem("pen", 1)), "tok")
+
+    val first = run(command)
+    assertEquals(Either.Right(OrderDto("o-1", 250, "STD-ch-1")), first)
+    assertEquals(first, run(command))
+    assertEquals(Either.Right(OrderDto("o-2", 250, "STD-ch-2")), run(command.copy(orderId = "o-2")))
+    assertEquals(2, gateway.debits)
+  }
+
+  @Test
+  fun `a changed payment cannot reuse a previous charge`() = runTest {
+    val gateway = PaymentGateway()
+    val run = placeOrder(services(gateway), config)
+    val command = PlaceOrder("o-1", "bob", listOf(LineItem("pen", 1)), "tok")
+
+    assertEquals(Either.Right(OrderDto("o-1", 250, "STD-ch-1")), run(command))
+    assertEquals(Either.Left(ApiError(409, "payment-conflict")), run(command.copy(items = listOf(LineItem("pen", 2)))))
+    assertEquals(1, gateway.debits)
   }
 
   @Test

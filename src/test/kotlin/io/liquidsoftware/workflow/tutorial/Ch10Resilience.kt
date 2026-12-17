@@ -34,6 +34,7 @@ sealed interface PaymentError {
   data object Declined : PaymentError
   data object Unavailable : PaymentError
   data object TimedOut : PaymentError
+  data object NeedsReconciliation : PaymentError
 }
 
 /** A gateway that answers each call with the next scripted response. */
@@ -45,6 +46,8 @@ class PaymentGateway(private vararg val responses: Response) {
   data object Crash : Response // the client throws
   data class Slow(val by: Duration) : Response
 
+  var debits = 0
+    private set
   var calls = 0
     private set
 
@@ -55,8 +58,12 @@ class PaymentGateway(private vararg val responses: Response) {
       Decline -> raise(PaymentError.Declined)
       Busy -> raise(PaymentError.Unavailable)
       Crash -> error("connection reset")
-      is Slow -> delay(response.by)
+      is Slow -> {
+        debits++
+        delay(response.by)
+      }
     }
+    if (responses.getOrNull(calls - 1) !is Slow) debits++
     return "ch-${order.id}-$calls"
   }
 }
@@ -93,17 +100,28 @@ class Ch10ResilienceTest {
 
   @Test
   fun `transient failures are retried`() = runTest {
-    val gateway = PaymentGateway(PaymentGateway.Busy, PaymentGateway.Crash)
+    val gateway = PaymentGateway(PaymentGateway.Busy, PaymentGateway.Busy)
 
     assertEquals(Either.Right(Payment.Charged("ch-o-1-3")), placeOrder(gateway)(order))
     assertEquals(3, gateway.calls)
   }
 
   @Test
-  fun `a slow attempt times out with a typed error and is retried`() = runTest {
+  fun `a missing reply needs reconciliation before another charge`() = runTest {
     val gateway = PaymentGateway(PaymentGateway.Slow(5.seconds))
 
-    assertEquals(Either.Right(Payment.Charged("ch-o-1-2")), placeOrder(gateway)(order))
+    val result = placeOrder(gateway)(order)
+    assertEquals(1, gateway.debits)
+    assertEquals(1, gateway.calls)
+    assertEquals(Either.Left(Failure.Raised(PaymentError.NeedsReconciliation)), result)
+  }
+
+  @Test
+  fun `an unexpected client defect is never retried`() = runTest {
+    val gateway = PaymentGateway(PaymentGateway.Crash)
+
+    kotlin.test.assertIs<Failure.Unexpected>(placeOrder(gateway)(order).leftOrNull())
+    assertEquals(1, gateway.calls)
   }
 
   @Test

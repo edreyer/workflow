@@ -1,6 +1,8 @@
 package io.liquidsoftware.workflow.tutorial.ch09
 
 import arrow.core.Either
+import arrow.core.raise.Raise
+import arrow.core.raise.context.ensure
 import io.liquidsoftware.workflow.Event
 import io.liquidsoftware.workflow.Failure
 import io.liquidsoftware.workflow.LaunchedFailureEvent
@@ -26,10 +28,27 @@ data class OrderConfirmation(val orderId: String, val emailed: Boolean)
 data class ConfirmationEmailed(val orderId: String) : Event
 data class AuditRecorded(val orderId: String) : Event
 
+sealed interface OrderError {
+  data object SaveRejected : OrderError
+  data object MailUnavailable : OrderError
+}
+
+class Orders(private val reject: Boolean = false) {
+  context(_: Raise<OrderError>)
+  suspend fun save(order: Order): Order {
+    delay(200)
+    ensure(!reject) { OrderError.SaveRejected }
+    return order
+  }
+}
+
 class Mailer(private val latencySeconds: Int = 1, private val down: Boolean = false) {
+  val sent = mutableListOf<String>()
+
   suspend fun send(to: String) {
     delay(latencySeconds.seconds)
     check(!down) { "mail server unavailable" }
+    sent += to
   }
 }
 
@@ -42,12 +61,16 @@ fun sendConfirmation(mailer: Mailer): Workflow<Order, Unit, Nothing> =
 val recordAudit: Workflow<Order, Unit, Nothing> =
   workflow("record-audit") { order -> delay(3.seconds); emit(AuditRecorded(order.id)) }
 
-fun placeOrder(mailer: Mailer, config: UseCaseConfig = UseCaseConfig.Default): UseCase<Order, Failure<Nothing>, OrderConfirmation> =
+fun placeOrder(
+  mailer: Mailer,
+  config: UseCaseConfig = UseCaseConfig.Default,
+  orders: Orders = Orders(),
+): UseCase<Order, Failure<OrderError>, OrderConfirmation> =
   useCase("PlaceOrder", config = config) {
     startWith { order -> order }
       // Later steps don't wait for launched work.
       .thenLaunch(sendConfirmation(mailer), timeout = 2.seconds)
-      .then("save-order") { order -> delay(200); order }
+      .then("save-order") { order -> orders.save(order) }
       // Wait here when a later step or the result needs the launched work's events.
       .awaitLaunched()
       .result { order -> OrderConfirmation(order.id, emailed = events.any { it is ConfirmationEmailed }) }
@@ -57,9 +80,19 @@ class Ch09LaunchedWorkTest {
   private val order = Order("o-1", "person@example.com")
 
   @Test
+  fun `a rejected save never sends a confirmation`() = runTest {
+    val mailer = Mailer()
+    val result = placeOrder(mailer, orders = Orders(reject = true))(order)
+
+    assertEquals(Either.Left(Failure.Raised(OrderError.SaveRejected)), result)
+    assertEquals(emptyList(), mailer.sent)
+    assertEquals(200, currentTime)
+  }
+
+  @Test
   fun `launched work runs alongside later steps`() = runTest {
     assertEquals(Either.Right(OrderConfirmation("o-1", emailed = true)), placeOrder(Mailer())(order))
-    assertEquals(1_000, currentTime) // the 200 ms save ran during the 1 s send
+    assertEquals(1_200, currentTime) // save first, then overlap the send with independent work
   }
 
   @Test
@@ -68,7 +101,7 @@ class Ch09LaunchedWorkTest {
     val config = useCaseConfig { onSummary { summaries += it } }
 
     assertEquals(Either.Right(OrderConfirmation("o-1", emailed = false)), placeOrder(Mailer(down = true), config)(order))
-    assertEquals(listOf("thenLaunch failure send-confirmation (An exception occurred)"), summaries.single().launchedFailures)
+    assertEquals(listOf("thenLaunch failure send-confirmation (MailUnavailable)"), summaries.single().launchedFailures)
   }
 
   @Test
