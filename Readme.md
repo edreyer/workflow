@@ -29,6 +29,8 @@ For the architectural motivation, see [Make the Use Cases of Your App Explicit](
 
 ## Quick Example
 
+After [installation](#installation), copy this block into `src/main/kotlin/Registration.kt` and run `gradle compileKotlin`. Your application supplies the repository. The [example test](src/test/kotlin/io/liquidsoftware/workflow/ReadmeExampleTest.kt) uses an in-memory implementation.
+
 ```kotlin
 import arrow.core.Either
 import arrow.core.raise.ensure
@@ -51,6 +53,11 @@ sealed interface RegistrationError {
 }
 
 data class ApiError(val status: Int, val code: String)
+
+interface UserRepository {
+  fun exists(email: String): Boolean
+  fun create(email: String, password: String): RegisteredUser
+}
 
 fun createUser(users: UserRepository) =
   workflow<RegistrationDraft, RegisteredUser, RegistrationError>("create-user") { draft ->
@@ -84,6 +91,8 @@ fun registerUser(users: UserRepository): UseCase<RegisterUser, ApiError, UserDto
 suspend fun handle(users: UserRepository): Either<ApiError, UserDto> =
   registerUser(users)(RegisterUser("person@example.com", "password"))
 ```
+
+Two requests can both pass `exists` before either creates a user. In production, enforce uniqueness in storage and return a typed conflict from the insert so the step can raise `RegistrationError.EmailTaken`.
 
 The important part is the shape:
 
@@ -342,13 +351,19 @@ Test steps and use cases as plain suspend functions, with `runTest` from `kotlin
 
 ## Installation
 
+For an existing Kotlin/JVM project, use Java 17 or later and Kotlin 2.4 or later. Add [Workflow from Maven Central](https://central.sonatype.com/artifact/io.liquidsoftware/workflow) to `build.gradle.kts`.
+
 ```kotlin
+repositories { mavenCentral() }
+
 dependencies {
-  implementation("io.liquidsoftware:workflow:<version>")
+  implementation("io.liquidsoftware:workflow:0.12.1")
 }
 ```
 
-Requires Java 17 or later and Kotlin 2.4 or later. Depends on Arrow `arrow-core`, `kotlinx-coroutines-core`, and `slf4j-api`.
+Workflow exposes Arrow's `Either`, `Raise` and `Schedule` to callers. Starting from an empty directory? Use the [complete Gradle setup](docs/tutorial/README.md#run-in-your-own-project) to compile the quick example or run checkout.
+
+**Version note.** This README describes `main`. On 0.12.1, a local `withTimeout` in `startWith` or `result` can escape the error mapper. A launched step that cancels itself can cancel the call, and a failed reusable `parallelJoin` can undercount successful branches' events. See the [unreleased fixes](CHANGELOG.md#unreleased) and [0.13.0 migration guide](docs/migrations/0.13.0.md).
 
 ## More Documentation
 

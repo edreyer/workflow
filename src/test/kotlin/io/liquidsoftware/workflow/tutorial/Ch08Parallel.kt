@@ -78,6 +78,7 @@ val prepareCheckout: Workflow<PlaceOrder, Checkout, OrderError> =
   }
 
 class Ch08ParallelTest {
+  @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
   @Test
   fun `parallel steps run concurrently`() = runTest {
     val (confirmation, events) = placeOrder(PlaceOrder("c-1", listOf("book", "pen"))).getOrNull()!!

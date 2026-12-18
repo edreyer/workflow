@@ -10,6 +10,43 @@ Every example is a test. The code for chapter N lives in [`src/test/kotlin/io/li
 
 Domain functions in the examples use Kotlin [context parameters](https://kotlinlang.org/docs/context-parameters.html), which are stable from Kotlin 2.4. Tests use [`kotlinx-coroutines-test`](https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-test/) for `runTest`. See [Installation](../../Readme.md#installation) for the dependency.
 
+## Run in your own project
+
+From an empty directory, use Gradle 9.9.4 and a JDK 17 toolchain. This setup uses the published 0.12.1 release. The command above runs against the repository source. See the [version note](../../Readme.md#installation) for differences in timeouts, launch cancellation and event counts.
+
+Create `settings.gradle.kts` with this line.
+
+```kotlin
+rootProject.name = "checkout-consumer"
+```
+
+Save the following as `build.gradle.kts`.
+
+```kotlin
+plugins { kotlin("jvm") version "2.5.0" }
+
+repositories { mavenCentral() }
+
+kotlin { jvmToolchain(17) }
+
+dependencies {
+  implementation("io.liquidsoftware:workflow:0.12.1")
+  testImplementation(kotlin("test"))
+  testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
+  testImplementation("ch.qos.logback:logback-classic:1.6.8")
+}
+
+tasks.test { useJUnitPlatform() }
+```
+
+Only chapter 12 needs Logback here. It supplies the SLF4J API and a logging provider that preserves the correlation ID in the mapped diagnostic context (MDC). If your tests already have both, keep your provider.
+
+1. Copy [Ch14PuttingItTogether.kt](../../src/test/kotlin/io/liquidsoftware/workflow/tutorial/Ch14PuttingItTogether.kt) into `src/test/kotlin/`. Keep its package and imports. The chapter pages show excerpts.
+2. Run `gradle test` (or `./gradlew test` with a wrapper). Expect eight tests. Try [tracing a rejected order](14-putting-it-together.md#trace-a-rejection-from-input-to-caller) from input to caller.
+3. To run all 44 tests, copy the remaining [chapter files](../../src/test/kotlin/io/liquidsoftware/workflow/tutorial/) into the same directory and rerun the command. Open `build/reports/tests/test/index.html` for the results.
+
+The [registration example](../../Readme.md#quick-example) needs only the main dependency. When testing a reusable `Workflow` step directly, import `io.liquidsoftware.workflow.invoke`. A `UseCase` needs no such import.
+
 ## Chapters
 
 | # | Chapter | You learn |

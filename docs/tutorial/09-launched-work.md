@@ -40,9 +40,11 @@ The fake save takes 200 ms. If it raises `SaveRejected`, the use case returns at
 
 Launched work is for side effects that the outcome doesn't depend on:
 
-- Its failures never fail the use case. Each failure becomes a `LaunchedFailureEvent` with the step's id and a message free of user data, and appears in `UseCaseSummary.launchedFailures` (chapter 13).
+- A raised error or exception in the launched step leaves the main outcome intact. Each failure becomes a `LaunchedFailureEvent` with the step's id and a message free of user data, and appears in `UseCaseSummary.launchedFailures` (chapter 13).
 - Its output is ignored. The pipeline keeps the state it had before `thenLaunch`.
 - The use case still waits for it before returning, even when a later step fails. Launched work runs inside the invocation; it is not fire-and-forget beyond it. Cancelling the caller cancels it too.
+
+On 0.12.1, a launched step that cancels its own job can still cancel the call. [The fix on `main`](../migrations/0.13.0.md#cancellation-inside-launched-work) preserves the main outcome in that case too. Caller cancellation still propagates.
 
 ```kotlin
 placeOrder(Mailer(down = true), config)(order)
@@ -73,6 +75,6 @@ For reliable delivery after a crash, write an [outbox entry](../recipes/domain-e
 
 - `thenLaunch(step, timeout)` starts side-effect work that later steps don't wait for.
 - `awaitLaunched()` merges launched events when something later needs them.
-- Launched failures and timeouts are reported, never raised. The use case waits for launched work, so set a timeout and use clients that cooperate with cancellation.
+- Workflow reports launched errors and launch timeouts in the summary. The use case waits for launched work, so set a timeout and use clients that cooperate with cancellation.
 
 Next: [Timeouts, retries and fallbacks](10-resilience.md).
