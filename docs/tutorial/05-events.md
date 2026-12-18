@@ -53,7 +53,9 @@ fun placeOrder(orders: Orders): UseCase<PlaceOrder, Failure<Nothing>, OrderConfi
 
 ## Returning Events To The Caller
 
-A common pattern is to return the events, so the caller can publish them, for example to an outbox, after its transaction commits:
+Return events to the caller for best-effort work. If the process stops after commit, that work can be lost.
+
+For durable delivery, [write the outbox row in the same transaction](../recipes/domain-events.md#write-an-outbox-in-the-same-transaction) as the business change. A separate relay publishes committed rows. Calling `emit` alone stores the event only in memory.
 
 ```kotlin
 data class Placed(val confirmation: OrderConfirmation, val events: List<Event>)

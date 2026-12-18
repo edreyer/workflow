@@ -11,10 +11,15 @@ import kotlin.test.assertIs
 /** The README quick example, kept compiling. */
 class ReadmeExampleTest {
 
-  class UserRepository {
+  interface UserRepository {
+    fun exists(email: String): Boolean
+    fun create(email: String, password: String): RegisteredUser
+  }
+
+  private class InMemoryUsers : UserRepository {
     private val users = mutableMapOf<String, UUID>()
-    fun exists(email: String) = email in users
-    fun create(email: String, password: String) = RegisteredUser(UUID.randomUUID().also { users[email] = it }, email)
+    override fun exists(email: String) = email in users
+    override fun create(email: String, password: String) = RegisteredUser(UUID.randomUUID().also { users[email] = it }, email)
   }
 
   data class RegisterUser(val email: String, val password: String)
@@ -59,22 +64,25 @@ class ReadmeExampleTest {
         .result { user -> UserDto(user.id, user.email) }
     }
 
+  suspend fun handle(users: UserRepository): Either<ApiError, UserDto> =
+    registerUser(users)(RegisterUser("person@example.com", "password"))
+
   class RegisterUserUseCase(users: UserRepository) :
     UseCase<RegisterUser, ApiError, UserDto> by ReadmeExampleTest().registerUser(users)
 
   @Test
   fun `readme example`() = runTest {
-    val users = UserRepository()
+    val users = InMemoryUsers()
     val register = registerUser(users)
 
-    assertIs<Either.Right<UserDto>>(register(RegisterUser("person@example.com", "pw")))
+    assertIs<Either.Right<UserDto>>(handle(users))
     assertEquals(Either.Left(ApiError(409, "email-taken")), register(RegisterUser("person@example.com", "pw")))
     assertEquals(Either.Left(ApiError(400, "invalid")), register(RegisterUser("", "pw")))
   }
 
   @Test
   fun `use case class delegates to the built use case`() = runTest {
-    val register: UseCase<RegisterUser, ApiError, UserDto> = RegisterUserUseCase(UserRepository())
+    val register: UseCase<RegisterUser, ApiError, UserDto> = RegisterUserUseCase(InMemoryUsers())
     assertIs<Either.Right<UserDto>>(register(RegisterUser("person@example.com", "pw")))
 
     val fake = UseCase<RegisterUser, ApiError, UserDto> { _, _ -> Either.Left(ApiError(503, "unavailable")) }

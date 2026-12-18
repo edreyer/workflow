@@ -56,6 +56,7 @@ data class OrderShipped(val trackingNumber: String) : BaseEvent()
 
 sealed interface OrderError {
   data object EmptyCart : OrderError
+  data object InvalidQuantity : OrderError
   data class UnknownProduct(val sku: String) : OrderError
   data object UnknownCustomer : OrderError
   data class PaymentFailed(val error: PaymentError) : OrderError
@@ -73,6 +74,7 @@ data class ApiError(val status: Int, val code: String)
 fun toApiError(failure: Failure<OrderError>): ApiError = when (failure) {
   is Failure.Raised -> when (val error = failure.error) {
     OrderError.EmptyCart -> ApiError(400, "empty-cart")
+    OrderError.InvalidQuantity -> ApiError(400, "invalid-quantity")
     is OrderError.UnknownProduct -> ApiError(404, "unknown-product")
     OrderError.UnknownCustomer -> ApiError(404, "unknown-customer")
     is OrderError.PaymentFailed -> when (error.error) {
@@ -186,6 +188,7 @@ fun placeOrder(services: Services, config: UseCaseConfig): UseCase<PlaceOrder, A
   useCase("PlaceOrder", errors = ::toApiError, config = config) {
     startWith { command ->
       ensure(command.items.isNotEmpty()) { OrderError.EmptyCart }
+      ensure(command.items.all { it.quantity > 0 }) { OrderError.InvalidQuantity }
       Cart(command.orderId, command.customerId, command.items, command.cardToken, command.express)
     }
       .parallelJoin(loadCustomer(services.customers), priceItems(services.catalog)) { customer, total ->
@@ -242,6 +245,22 @@ class Ch14PuttingItTogetherTest {
       ),
       summaries.single().executions.map { it.workflowId }.toSet(),
     )
+  }
+
+  @Test
+  fun `rejects a zero quantity before payment`() = runTest { assertInvalidQuantity(0) }
+
+  @Test
+  fun `rejects a negative quantity before payment`() = runTest { assertInvalidQuantity(-1) }
+
+  private suspend fun assertInvalidQuantity(quantity: Int) {
+    val services = services()
+    val items = listOf(LineItem("pen", 2), LineItem("pen", quantity))
+    val result = placeOrder(services, config)(PlaceOrder("o-1", "bob", items, "tok"))
+
+    assertEquals(Either.Left(ApiError(400, "invalid-quantity")), result)
+    assertEquals(0, services.gateway.requests)
+    assertEquals(emptyList(), services.mailer.sent)
   }
 
   @Test

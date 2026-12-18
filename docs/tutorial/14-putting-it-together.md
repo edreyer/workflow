@@ -11,6 +11,7 @@ fun placeOrder(services: Services, config: UseCaseConfig): UseCase<PlaceOrder, A
   useCase("PlaceOrder", errors = ::toApiError, config = config) {
     startWith { command ->
       ensure(command.items.isNotEmpty()) { OrderError.EmptyCart }
+      ensure(command.items.all { it.quantity > 0 }) { OrderError.InvalidQuantity }
       Cart(command.orderId, command.customerId, command.items, command.cardToken, command.express)
     }
       .parallelJoin(loadCustomer(services.customers), priceItems(services.catalog)) { customer, total ->
@@ -103,6 +104,16 @@ And callers of a use case don't need its services at all. `UseCase` is a `fun in
 val controller = OrderController(UseCase { _, _ -> Either.Left(ApiError(503, "payment-unavailable")) })
 controller.post(command, "req-1") // 503 to "payment-unavailable"
 ```
+
+### Trace a rejection from input to caller
+
+Try a cart with two pens on the first line and zero on the second. A positive total would hide the bad line. Follow `InvalidQuantity` in the [complete example](../../src/test/kotlin/io/liquidsoftware/workflow/tutorial/Ch14PuttingItTogether.kt) through three places.
+
+1. `OrderError` declares `data object InvalidQuantity : OrderError`.
+2. `startWith` checks every line before the first lookup. The separate empty-cart check matters because `all` is true for an empty list.
+3. `toApiError` maps `OrderError.InvalidQuantity` to `ApiError(400, "invalid-quantity")`. Remove that branch and Kotlin flags the incomplete `when`.
+
+The tests cover both zero and negative quantities. Each checks that the caller gets the typed error, the gateway receives no request and the mailer sends nothing.
 
 ## Where To Go Next
 

@@ -13,6 +13,7 @@ See [Upgrading to v0.13.0](docs/migrations/0.13.0.md).
 - Added [recipes](docs/recipes/README.md) for Ktor, Spring Boot, Micrometer metrics, publishing domain events, transactions, blocking and Java callers, and validating input with impossible. The Micrometer, domain events and Java callers recipes are tests under `src/test/kotlin/io/liquidsoftware/workflow/recipes/`, and `RecipeSnippetsTest` keeps their pages in step with that code.
 - Updated the checkout tutorials to save before sending confirmation and show when to reconcile or safely retry a payment after a lost reply.
 - Added a [README guide](Readme.md#what-should-i-extract) to choosing between `UseCase`, `Workflow` and `Pipeline`, with an example of Kotlin type inference.
+- Made the README registration example self-contained, added [setup instructions for running the tutorial outside the repository](docs/tutorial/README.md#run-in-your-own-project), and clarified release differences and transactional outbox writes. The checkout example now rejects nonpositive quantities before charging.
 
 ## 0.12.1 - 2026-10-21
 
