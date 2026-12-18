@@ -136,7 +136,7 @@ private fun <I, E, R> parallelJoinOf(
   merge: (I, List<Any?>) -> R,
 ): Workflow<I, R, E> =
   Workflow("parallelJoin(${workflows.joinToString(",") { it.id }})") { input ->
-    val results = runBranches(workflows, input, context, recorder, policy) { absorb(it) }.getOrElse { reraise(it) }
+    val results = runBranches(workflows, input, context, recorder, policy) { absorbBranch(it) }.getOrElse { reraise(it) }
     merge(input, results.map { it.state })
   }
 

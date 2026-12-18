@@ -4,6 +4,7 @@
 
 See [Upgrading to v0.13.0](docs/migrations/0.13.0.md).
 
+- Fixed `UseCaseSummary.eventsCount` undercounting successful branches when a reusable `parallelJoin` failed in `then`, `thenIf` or `branch`. These counts now match an inline join.
 - Fixed `thenLaunch` losing the main outcome when a launched step cancelled itself. Child coroutines attached to that step now finish before Workflow collects its events and records the execution. Caller cancellation still propagates.
 - Fixed local `withTimeout` failures in `startWith` and `result`. Like named steps, these blocks now report `Failure.Unexpected` to the error mapper and produce a failure summary. Caller cancellation and enclosing deadlines still propagate.
 

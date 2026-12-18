@@ -229,6 +229,10 @@ startWith { command -> command.toValidatedOrder() }
   .then(priceOrder)
 ```
 
+Using the join in `then`, `thenIf` or `branch` preserves the same event counts as an inline join. If `calculateSubtotal` emits one event and succeeds while `calculateTax` fails, the subtotal contributes one event to `UseCaseSummary.eventsCount`. Events from the failed branch are discarded.
+
+If you wrap the **whole join** in `retry` or `recover`, the [attempt rules](#timeouts-retries-and-fallbacks) apply to all its branches. A failed attempt contributes no events, even from a successful sibling.
+
 ### `thenLaunch` And `awaitLaunched`
 
 `thenLaunch` starts a side-effect workflow without waiting for it. The main chain continues with the same state:
@@ -365,7 +369,7 @@ val chargeCard = workflow<PricedOrder, PaidOrder, PaymentError>("charge-card") {
 - Order matters and reads outside-in. `.timeout(2.seconds).retry(s)` limits each attempt to 2 seconds. `.retry(s).timeout(5.seconds)` limits all attempts together.
 - Here `Unavailable` means the provider refused the request before any debit. A timeout can hide a completed charge. [Reconcile an unknown outcome](tutorial/10-resilience.md) or use a [provider that deduplicates a stable payment key](tutorial/14-putting-it-together.md#retrying-with-a-payment-key). An unexpected exception alone gives no guarantee that a retry is safe.
 - Only the successful attempt's events are kept. A failed attempt's events, and the events of a run that `recover` handled, are dropped.
-- The step is recorded once in the execution history, with its total duration.
+- The retried step is recorded once in the execution history, with its total duration. That record alone cannot tell you how many attempts ran or whether retries were exhausted. Count calls at the service boundary to measure attempts. To distinguish exhaustion from an early stop, track the retry policy’s decision.
 - Cancelling the use case is never retried or recovered. A `withTimeout` inside the step's own block still fails as `Failure.Unexpected`.
 - `recover` handles raised errors only. Exceptions stay `Failure.Unexpected`, so a bug never becomes a fallback.
 - Schedule delays use `delay`, so tests under `runTest` skip them in virtual time.
@@ -545,7 +549,7 @@ Explicit fields cannot be blank or use the reserved built-in names `name`, `outc
 | `useCaseName` | The configured name. |
 | `succeeded` | Whether the invocation succeeded. |
 | `duration` | Total duration. |
-| `eventsCount` | Number of events emitted, including on failure (events from steps that completed before the failure, and launched failures). |
+| `eventsCount` | Number of events retained, including successful branches of a failed [parallel join](#paralleljoin) and launched failure events. |
 | `executions` | `WorkflowExecution`s for every step run, including parallel and launched ones. |
 | `rootError` | `RootErrorInfo` for a failed invocation, otherwise `null`. |
 | `launchedFailures` | One message per `LaunchedFailureEvent`: `thenLaunch failure <workflowId> (<message>)`. |
