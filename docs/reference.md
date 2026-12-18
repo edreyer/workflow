@@ -369,7 +369,7 @@ val chargeCard = workflow<PricedOrder, PaidOrder, PaymentError>("charge-card") {
 - Order matters and reads outside-in. `.timeout(2.seconds).retry(s)` limits each attempt to 2 seconds. `.retry(s).timeout(5.seconds)` limits all attempts together.
 - Here `Unavailable` means the provider refused the request before any debit. A timeout can hide a completed charge. [Reconcile an unknown outcome](tutorial/10-resilience.md) or use a [provider that deduplicates a stable payment key](tutorial/14-putting-it-together.md#retrying-with-a-payment-key). An unexpected exception alone gives no guarantee that a retry is safe.
 - Only the successful attempt's events are kept. A failed attempt's events, and the events of a run that `recover` handled, are dropped.
-- The retried step is recorded once in the execution history, with its total duration. That record alone cannot tell you how many attempts ran or whether retries were exhausted. Count calls at the service boundary if you need that metric.
+- The retried step is recorded once in the execution history, with its total duration. That record alone cannot tell you how many attempts ran or whether retries were exhausted. Count calls at the service boundary to measure attempts. To distinguish exhaustion from an early stop, track the retry policy’s decision.
 - Cancelling the use case is never retried or recovered. A `withTimeout` inside the step's own block still fails as `Failure.Unexpected`.
 - `recover` handles raised errors only. Exceptions stay `Failure.Unexpected`, so a bug never becomes a fallback.
 - Schedule delays use `delay`, so tests under `runTest` skip them in virtual time.
