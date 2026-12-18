@@ -92,6 +92,20 @@ The important part is the shape:
 3. `.result { }` projects the typed final state into public output.
 4. `errors` maps every failure to the error type your callers expect. Because `RegistrationError` is sealed, the `when` has no `else`, and adding an error case is a compile error until it is mapped.
 
+## What Should I Extract?
+
+| I want to… | Type | How to use it |
+|---|---|---|
+| Give a controller one operation to call | `UseCase<Input, PublicError, Output>` | Build it with `useCase` and call it from a suspend function. |
+| Name [one step](docs/tutorial/04-reusable-steps.md) to retry, test or reuse | `Workflow<Input, Output, StepError>` | Define it with `workflow` and pass it to `.then(step)`. |
+| Share [a sequence of steps](docs/tutorial/11-sub-pipelines.md) between use cases | `Pipeline<StartState, FlowError, EndState>` | Build it with `pipeline<StartState, FlowError>()`. Append it with `.then(section)` when the use case reaches `StartState`. |
+
+Of these three types, only **`Workflow` puts the error last**. In the example above, `registerUser(users)` explicitly returns `UseCase<RegisterUser, ApiError, UserDto>`. Kotlin infers `Workflow<RegistrationDraft, RegisteredUser, RegistrationError>` for `createUser(users)` from the type arguments on `workflow`. You can often omit the result type on a private step or sequence the same way.
+
+Use `mapError` to adapt a step's error to the flow. The use case's optional `errors` mapper converts `Failure<FlowError>` to `PublicError`. Without it, the caller receives `Failure<FlowError>` on failure.
+
+When sharing a sequence, keep `startWith` and `result` on each use case. The shared steps keep their own IDs in each request's summary.
+
 ## Defining Workflow Steps
 
 Steps are functions. Write your business logic as ordinary Kotlin, and let the pipeline name each step where it wires it in:
