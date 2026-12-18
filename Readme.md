@@ -308,8 +308,15 @@ Use cases emit debug-level SLF4J logs when they start and finish. By default the
 - duration
 - emitted event count
 - executed workflow count
+- on failure, the error type and the step ID when a step failed
 
-They do not log command input, workflow state, event payloads, projected output, or error payloads unless you explicitly add fields. Keep `name` stable and free of user data.
+For example, the default DEBUG finish log shows why checkout stopped without a summary listener or custom fields.
+
+```text
+UseCase invocation finished name=PlaceOrder outcome=failure durationMs=3 events=0 workflows=1 failedStep=check-limit errorType=LimitExceeded
+```
+
+Failures in `startWith` or `result` have no `failedStep`. Keep use case names and step IDs stable and free of user data. The default fields omit command input, workflow state, event payloads, projected output and error messages.
 
 Configure formatting and summary listeners once at application startup, and pass the config to each use case like any other dependency:
 
@@ -363,7 +370,7 @@ dependencies {
 
 Workflow exposes Arrow's `Either`, `Raise` and `Schedule` to callers. Starting from an empty directory? Use the [complete Gradle setup](docs/tutorial/README.md#run-in-your-own-project) to compile the quick example or run checkout.
 
-**Version note.** This README describes `main`. On 0.12.1, a local `withTimeout` in `startWith` or `result` can escape the error mapper. A launched step that cancels itself can cancel the call, and a failed reusable `parallelJoin` can undercount successful branches' events. See the [unreleased fixes](CHANGELOG.md#unreleased) and [0.13.0 migration guide](docs/migrations/0.13.0.md).
+**Version note.** This README describes `main`. The [failure log fields](#observability-and-data-safety) are new since 0.12.1. On 0.12.1, a local `withTimeout` in `startWith` or `result` can escape the error mapper. A launched step that cancels itself can cancel the call, and a failed reusable `parallelJoin` can undercount successful branches' events. See the [unreleased fixes](CHANGELOG.md#unreleased) and [0.13.0 migration guide](docs/migrations/0.13.0.md).
 
 ## More Documentation
 

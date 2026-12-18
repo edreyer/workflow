@@ -484,8 +484,12 @@ Logged fields are intentionally limited to operational metadata:
 - duration
 - event count
 - workflow count
+- `failedStep` on a failure attributed to a step
+- `errorType` on failure
 
-The library does not log input, state, event payloads, output, or error messages.
+The finish log uses the same attribution as `summary.rootError`. A failure in `startWith` or `result` omits `failedStep`, even if earlier steps succeeded. `errorType` is the simple class name of the raised error before the use case's `errors` mapper, or the exception class for an unexpected failure. If the mapper itself throws, the log still describes the original failure.
+
+Keep names and step IDs stable and free of user data. Default logs omit input, state, event payloads, output and error messages.
 
 When the context has a `CORRELATION_ID`, the use case puts it in the SLF4J MDC under `correlationId` for the whole invocation, including its own log lines and any logging inside steps, and restores the previous MDC afterwards. Add `%X{correlationId}` to your log pattern to see it.
 
@@ -515,6 +519,8 @@ Options:
 | `onSummary` | `(UseCaseSummary) -> Unit` | none |
 | `launchTimeout` | A positive `Duration`, used by `thenLaunch` calls that pass no `timeout` | none |
 
+`DefaultSummaryFields.Disabled` omits duration, counts, `failedStep` and `errorType` from the default finish log. Explicit fields still apply. If you already supply `failedStep` or `errorType`, your value takes precedence and the key appears once.
+
 Each `onSummary` registration receives one `UseCaseSummary` when the pipeline succeeds or fails, whatever the log level. Listeners run on the caller's coroutine. Exceptions they throw are logged and ignored.
 
 - If `startWith` or `result` fails, the summary retains completed steps and `rootError.workflowId` is `null`.
@@ -535,7 +541,7 @@ Per-use-case logging fields are explicit. Chain `.logging { }` after `result { }
 ```
 
 - `success` receives the final `WorkflowResult<S>` (state, events, context) and can be added more than once.
-- `failure` receives the `Failure<E>` of the use case's error type, before the `errors` mapper runs, and can be set once.
+- `failure` receives the original `Failure<E>` after the `errors` mapper returns. You can set it once. If the mapper throws, Workflow skips the custom fields and logs the original failure with the configured defaults.
 
 Fields are only collected when debug logging is enabled, so field blocks cost nothing otherwise.
 

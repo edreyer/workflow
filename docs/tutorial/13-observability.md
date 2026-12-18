@@ -19,7 +19,7 @@ fun placeOrder(config: UseCaseConfig): UseCase<PlaceOrder, Failure<OrderError>, 
   useCase("PlaceOrder", config = config) { ... }
 ```
 
-`outcomeStyle` chooses plain or ANSI-coloured outcomes in the debug log, and `defaultSummaryFields` turns the duration, event, and step counts in that log on or off. The values shown are the defaults. There is no global state, so each test can give a use case its own config. To adjust the application config for one use case, pass it as the base: `useCaseConfig(appConfig) { onSummary { ... } }` adds a listener and keeps the rest.
+`outcomeStyle` chooses plain or ANSI-coloured outcomes in the debug log, and `defaultSummaryFields` controls the duration, counts and failure details. The values shown are the defaults. There is no global state, so each test can give a use case its own config. To adjust the application config for one use case, pass it as the base: `useCaseConfig(appConfig) { onSummary { ... } }` adds a listener and keeps the rest.
 
 ## Summaries
 
@@ -54,13 +54,16 @@ summary.withErrorMessages().rootError  // ... message = "LimitExceeded(customerI
 
 ## Debug Logs
 
-Each use case also logs at debug level on the `io.liquidsoftware.workflow.UseCase` logger when it starts and finishes:
+Enable DEBUG for `io.liquidsoftware.workflow.UseCase` to see each invocation start and finish. Here are two finish logs with the default fields on `main`.
 
 ```text
 UseCase invocation finished name=PlaceOrder outcome=success durationMs=12 events=0 workflows=2
+UseCase invocation finished name=PlaceOrder outcome=failure durationMs=3 events=0 workflows=1 failedStep=check-limit errorType=LimitExceeded
 ```
 
-Those logs carry only safe metadata. To add a field, chain `.logging { }` after `result`. Fields are typed to the result and the failure, and are only computed when debug logging is on:
+The second order failed at `check-limit`. You can see the rule that rejected it without seeing the customer ID or the amount. If requests overlap, pass a [correlation ID](12-context.md) and include `%X{correlationId}` in your Logback pattern to tell the requests apart. On 0.12.1, use `onSummary` for the step ID and error type.
+
+To add a field, chain `.logging { }` after `result`. Fields are typed to the result and the failure, and are only computed when debug logging is on:
 
 ```kotlin
 .result { it }
