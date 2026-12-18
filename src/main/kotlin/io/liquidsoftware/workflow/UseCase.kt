@@ -131,9 +131,6 @@ public class Pipeline<I, E, S> internal constructor(
 ) {
   private fun <N> add(step: PipelineStep): Pipeline<I, E, N> = Pipeline(start, steps + step)
 
-  /** Adds a join; branches that succeeded are kept in the run even when another branch fails. */
-  private fun <N> join(workflow: Workflow<S, N, E>): Pipeline<I, E, N> = add(SequentialStep(workflow, keepPartialResults = true))
-
   /** Runs [workflow] on the current state; its output becomes the new state. */
   public fun <O> then(workflow: Workflow<S, O, E>): Pipeline<I, E, O> = add(SequentialStep(workflow))
 
@@ -250,7 +247,7 @@ public class Pipeline<I, E, S> internal constructor(
     b: Workflow<S, T2, E>,
     policy: ParallelErrorPolicy = ParallelErrorPolicy.WaitAll,
     merge: S.(T1, T2) -> R,
-  ): Pipeline<I, E, R> = join(io.liquidsoftware.workflow.parallelJoin(a, b, policy = policy, merge = merge))
+  ): Pipeline<I, E, R> = then(io.liquidsoftware.workflow.parallelJoin(a, b, policy = policy, merge = merge))
 
   /** Runs 3 workflows concurrently on the current state and merges their outputs into the next state. The current state is the receiver of [merge]. */
   public fun <T1, T2, T3, R> parallelJoin(
@@ -259,7 +256,7 @@ public class Pipeline<I, E, S> internal constructor(
     c: Workflow<S, T3, E>,
     policy: ParallelErrorPolicy = ParallelErrorPolicy.WaitAll,
     merge: S.(T1, T2, T3) -> R,
-  ): Pipeline<I, E, R> = join(io.liquidsoftware.workflow.parallelJoin(a, b, c, policy = policy, merge = merge))
+  ): Pipeline<I, E, R> = then(io.liquidsoftware.workflow.parallelJoin(a, b, c, policy = policy, merge = merge))
 
   /** Runs 4 workflows concurrently on the current state and merges their outputs into the next state. The current state is the receiver of [merge]. */
   public fun <T1, T2, T3, T4, R> parallelJoin(
@@ -269,7 +266,7 @@ public class Pipeline<I, E, S> internal constructor(
     d: Workflow<S, T4, E>,
     policy: ParallelErrorPolicy = ParallelErrorPolicy.WaitAll,
     merge: S.(T1, T2, T3, T4) -> R,
-  ): Pipeline<I, E, R> = join(io.liquidsoftware.workflow.parallelJoin(a, b, c, d, policy = policy, merge = merge))
+  ): Pipeline<I, E, R> = then(io.liquidsoftware.workflow.parallelJoin(a, b, c, d, policy = policy, merge = merge))
 
   /** Runs 5 workflows concurrently on the current state and merges their outputs into the next state. The current state is the receiver of [merge]. */
   public fun <T1, T2, T3, T4, T5, R> parallelJoin(
@@ -280,7 +277,7 @@ public class Pipeline<I, E, S> internal constructor(
     e: Workflow<S, T5, E>,
     policy: ParallelErrorPolicy = ParallelErrorPolicy.WaitAll,
     merge: S.(T1, T2, T3, T4, T5) -> R,
-  ): Pipeline<I, E, R> = join(io.liquidsoftware.workflow.parallelJoin(a, b, c, d, e, policy = policy, merge = merge))
+  ): Pipeline<I, E, R> = then(io.liquidsoftware.workflow.parallelJoin(a, b, c, d, e, policy = policy, merge = merge))
 
   /** Runs 6 workflows concurrently on the current state and merges their outputs into the next state. The current state is the receiver of [merge]. */
   public fun <T1, T2, T3, T4, T5, T6, R> parallelJoin(
@@ -292,7 +289,7 @@ public class Pipeline<I, E, S> internal constructor(
     f: Workflow<S, T6, E>,
     policy: ParallelErrorPolicy = ParallelErrorPolicy.WaitAll,
     merge: S.(T1, T2, T3, T4, T5, T6) -> R,
-  ): Pipeline<I, E, R> = join(io.liquidsoftware.workflow.parallelJoin(a, b, c, d, e, f, policy = policy, merge = merge))
+  ): Pipeline<I, E, R> = then(io.liquidsoftware.workflow.parallelJoin(a, b, c, d, e, f, policy = policy, merge = merge))
 
   /** Runs 7 workflows concurrently on the current state and merges their outputs into the next state. The current state is the receiver of [merge]. */
   public fun <T1, T2, T3, T4, T5, T6, T7, R> parallelJoin(
@@ -305,7 +302,7 @@ public class Pipeline<I, E, S> internal constructor(
     g: Workflow<S, T7, E>,
     policy: ParallelErrorPolicy = ParallelErrorPolicy.WaitAll,
     merge: S.(T1, T2, T3, T4, T5, T6, T7) -> R,
-  ): Pipeline<I, E, R> = join(io.liquidsoftware.workflow.parallelJoin(a, b, c, d, e, f, g, policy = policy, merge = merge))
+  ): Pipeline<I, E, R> = then(io.liquidsoftware.workflow.parallelJoin(a, b, c, d, e, f, g, policy = policy, merge = merge))
 
   /** Runs 8 workflows concurrently on the current state and merges their outputs into the next state. The current state is the receiver of [merge]. */
   public fun <T1, T2, T3, T4, T5, T6, T7, T8, R> parallelJoin(
@@ -319,7 +316,7 @@ public class Pipeline<I, E, S> internal constructor(
     h: Workflow<S, T8, E>,
     policy: ParallelErrorPolicy = ParallelErrorPolicy.WaitAll,
     merge: S.(T1, T2, T3, T4, T5, T6, T7, T8) -> R,
-  ): Pipeline<I, E, R> = join(io.liquidsoftware.workflow.parallelJoin(a, b, c, d, e, f, g, h, policy = policy, merge = merge))
+  ): Pipeline<I, E, R> = then(io.liquidsoftware.workflow.parallelJoin(a, b, c, d, e, f, g, h, policy = policy, merge = merge))
 
   /**
    * Projects the final state into the public output. The block is an Arrow [Raise], and its
@@ -411,15 +408,11 @@ internal interface PipelineStep {
 @Suppress("UNCHECKED_CAST")
 private fun Workflow<*, *, *>.untyped(): Workflow<Any?, Any?, Any?> = this as Workflow<Any?, Any?, Any?>
 
-private class SequentialStep(
-  workflow: Workflow<*, *, *>,
-  private val keepPartialResults: Boolean = false,
-) : PipelineStep {
+private class SequentialStep(workflow: Workflow<*, *, *>) : PipelineStep {
   private val workflow = workflow.untyped()
 
   override suspend fun Raise<Failure<Any?>>.execute(state: Any?, run: PipelineRun): Any? {
-    val onFailure: ((WorkflowResult<Nothing?>) -> Unit)? = if (keepPartialResults) run::absorb else null
-    val result = workflow.runStep(state, run.context, run.recorder, onFailure).bind()
+    val result = workflow.runStep(state, run.context, run.recorder, run::absorb).bind()
     run.absorb(result)
     return result.state
   }
@@ -434,7 +427,7 @@ private class ConditionalStep(
   override suspend fun Raise<Failure<Any?>>.execute(state: Any?, run: PipelineRun): Any? {
     val matches = catchingExceptions { run.snapshot(state).predicate(state) }
     if (!matches) return state
-    val result = workflow.runStep(state, run.context, run.recorder).bind()
+    val result = workflow.runStep(state, run.context, run.recorder, run::absorb).bind()
     run.absorb(result)
     return result.state
   }
@@ -450,7 +443,7 @@ private class BranchStep(
 
   override suspend fun Raise<Failure<Any?>>.execute(state: Any?, run: PipelineRun): Any? {
     val matches = catchingExceptions { run.snapshot(state).predicate(state) }
-    val result = (if (matches) ifTrue else ifFalse).runStep(state, run.context, run.recorder).bind()
+    val result = (if (matches) ifTrue else ifFalse).runStep(state, run.context, run.recorder, run::absorb).bind()
     run.absorb(result)
     return result.state
   }

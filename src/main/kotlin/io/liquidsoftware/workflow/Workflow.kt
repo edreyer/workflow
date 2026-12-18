@@ -278,9 +278,14 @@ public class WorkflowStepScope<in E> private constructor(
   public val context: WorkflowContext,
   internal val recorder: ExecutionRecorder,
   private val events: EventBuffer,
+  private val onBranchSuccess: ((WorkflowResult<*>) -> Unit)?,
 ) : Raise<E> {
-  internal constructor(failures: Raise<Failure<Any?>>, context: WorkflowContext, recorder: ExecutionRecorder) :
-    this(failures, { failures.raise(recorder.raised(it)) }, false, context, recorder, EventBuffer())
+  internal constructor(
+    failures: Raise<Failure<Any?>>,
+    context: WorkflowContext,
+    recorder: ExecutionRecorder,
+    onBranchSuccess: ((WorkflowResult<*>) -> Unit)? = null,
+  ) : this(failures, { failures.raise(recorder.raised(it)) }, false, context, recorder, EventBuffer(), onBranchSuccess)
 
   override fun raise(r: E): Nothing = raiseError(r)
 
@@ -294,9 +299,15 @@ public class WorkflowStepScope<in E> private constructor(
     events.add(result.events)
   }
 
+  // A pipeline keeps successful sibling events even if the join fails. A retry or recovery
+  // attempt has its own scope, so a failed attempt can still discard all its events.
+  internal fun absorbBranch(result: WorkflowResult<*>) {
+    if (onBranchSuccess != null) onBranchSuccess(result) else absorb(result)
+  }
+
   /** A scope for the same step whose raised errors go through [raiseError] instead. */
   internal fun <F> withRaisedErrors(raiseError: (F) -> Nothing): WorkflowStepScope<F> =
-    WorkflowStepScope(failures, raiseError, true, context, recorder, events)
+    WorkflowStepScope(failures, raiseError, true, context, recorder, events, onBranchSuccess)
 
   /**
    * Fails this step with the [failure] of a run nested in it. A raised error goes through this
@@ -406,21 +417,20 @@ internal class ExecutionRecorder private constructor(
 }
 
 /**
- * Runs this step, records its execution, and returns its result. When the step fails,
- * [onFailure] receives the events it collected before failing.
+ * Runs this step and records its execution. A pipeline can collect successful join branches
+ * directly via [onBranchSuccess], independently of the final result.
  */
 internal suspend fun <I, O, E> Workflow<I, O, E>.runStep(
   input: I,
   context: WorkflowContext,
   recorder: ExecutionRecorder,
-  onFailure: ((WorkflowResult<Nothing?>) -> Unit)? = null,
+  onBranchSuccess: ((WorkflowResult<*>) -> Unit)? = null,
 ): Either<Failure<E>, WorkflowResult<O>> {
   val startTime = Instant.now()
   val mark = TimeSource.Monotonic.markNow()
-  var scope: WorkflowStepScope<E>? = null
   val result: Either<Failure<Any?>, WorkflowResult<O>> = try {
     either<Failure<Any?>, WorkflowResult<O>> {
-      val stepScope = WorkflowStepScope<E>(this, context, recorder).also { scope = it }
+      val stepScope = WorkflowStepScope<E>(this, context, recorder, onBranchSuccess)
       val state = catchingExceptions { stepScope.execute(input) }
       stepScope.toResult(state)
     }
@@ -442,7 +452,6 @@ internal suspend fun <I, O, E> Workflow<I, O, E>.runStep(
     ),
     result.leftOrNull(),
   )
-  if (result.isLeft() && onFailure != null) scope?.let { onFailure(it.toResult(null)) }
   // Only this step's errors, and errors of steps nested in it, are raised as Failure.Raised.
   @Suppress("UNCHECKED_CAST")
   return result as Either<Failure<E>, WorkflowResult<O>>
