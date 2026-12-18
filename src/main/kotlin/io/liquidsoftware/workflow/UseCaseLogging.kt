@@ -65,7 +65,7 @@ public class UseCaseConfigBuilder internal constructor(private var config: UseCa
     config = config.copy(outcomeStyle = value)
   }
 
-  /** Whether finish logs include `durationMs`, `events`, and `workflows`. */
+  /** Whether finish logs include duration, counts and, on failure, the step ID and error type. */
   public fun defaultSummaryFields(value: DefaultSummaryFields) {
     config = config.copy(defaultSummaryFields = value)
   }
@@ -92,11 +92,6 @@ public class UseCaseConfigBuilder internal constructor(private var config: UseCa
 
   internal fun build(): UseCaseConfig = config
 }
-
-internal data class UseCaseLogMetadata(
-  val eventsCount: Int,
-  val workflowCount: Int,
-)
 
 internal data class UseCaseLogField(
   val name: String,
@@ -140,7 +135,10 @@ public class UseCaseLoggingBuilder<E, S> internal constructor(existing: UseCaseL
     success += fields
   }
 
-  /** Adds fields from the [Failure] when the use case fails, before the `errors` mapper runs. Can be set once. */
+  /**
+   * Adds fields from the original [Failure] after the `errors` mapper returns.
+   * Skipped if the mapper throws. Can be set once.
+   */
   public fun failure(fields: UseCaseLogFieldCollector.(error: E) -> Unit) {
     check(failure == null) { "failure logging can only be configured once" }
     failure = fields
@@ -176,21 +174,22 @@ internal fun logUseCaseStarted(useCaseName: String) {
 
 internal fun logUseCaseFinished(
   config: UseCaseConfig,
-  useCaseName: String,
-  succeeded: Boolean,
-  duration: Duration,
-  metadata: UseCaseLogMetadata,
+  summary: UseCaseSummary,
   extraFields: () -> List<UseCaseLogField> = { emptyList() },
 ) {
   if (!useCaseLogger.isDebugEnabled) return
 
   val fields = buildList {
-    add(UseCaseLogField("name", useCaseName))
-    add(UseCaseLogField("outcome", config.renderOutcome(succeeded)))
+    add(UseCaseLogField("name", summary.useCaseName))
+    add(UseCaseLogField("outcome", config.renderOutcome(summary.succeeded)))
     if (config.defaultSummaryFields == DefaultSummaryFields.Enabled) {
-      add(UseCaseLogField("durationMs", duration.inWholeMilliseconds))
-      add(UseCaseLogField("events", metadata.eventsCount))
-      add(UseCaseLogField("workflows", metadata.workflowCount))
+      add(UseCaseLogField("durationMs", summary.duration.inWholeMilliseconds))
+      add(UseCaseLogField("events", summary.eventsCount))
+      add(UseCaseLogField("workflows", summary.executions.size))
+      summary.rootError?.let { error ->
+        error.workflowId?.let { add(UseCaseLogField("failedStep", it)) }
+        add(UseCaseLogField("errorType", error.type))
+      }
     }
     addAll(extraFields())
   }.associateBy { it.name }.values

@@ -608,19 +608,18 @@ internal class UseCaseRunner<I, E, R, S, O>(
       run.snapshot(null)
     }
     val summary = buildSummary(name, outcome, summaryResult, recorder, context, mark.elapsedNow())
-    val metadata = UseCaseLogMetadata(summary.eventsCount, summary.executions.size)
 
     @Suppress("UNCHECKED_CAST")
     val failure = outcome as Either<Failure<E>, O>
     val mapped: Either<R, O> = try {
       failure.mapLeft(errors)
     } catch (ex: Throwable) {
-      logUseCaseFinished(config, name, succeeded = false, summary.duration, metadata)
+      logUseCaseFinished(config, summary)
       notifySummaryListeners(config, summary)
       throw ex
     }
 
-    logUseCaseFinished(config, name, mapped.isRight(), summary.duration, metadata) {
+    logUseCaseFinished(config, summary) {
       @Suppress("UNCHECKED_CAST")
       definition.logging.fieldsFor(name, finalResult as WorkflowResult<S>?, failure)
     }

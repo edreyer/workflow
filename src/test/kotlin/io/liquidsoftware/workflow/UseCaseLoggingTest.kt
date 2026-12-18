@@ -5,11 +5,15 @@ import ch.qos.logback.classic.Level
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.slf4j.LoggerFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class UseCaseLoggingTest {
@@ -58,6 +62,8 @@ class UseCaseLoggingTest {
       assertTrue(messages[1].contains("UseCase invocation finished name=RegisterPatient outcome=success"))
       assertTrue(messages[1].contains("events=1"))
       assertTrue(messages[1].contains("workflows=1"))
+      assertFalse(messages[1].contains("failedStep="))
+      assertFalse(messages[1].contains("errorType="))
       assertFalse(messages.any { it.contains("Alice Sensitive") })
     }
   }
@@ -70,8 +76,107 @@ class UseCaseLoggingTest {
       assertTrue(result.isLeft())
       val messages = events.map { it.formattedMessage }
       assertTrue(messages.last().contains("outcome=failure"))
-      assertTrue(messages.last().contains("workflows=1"))
+      assertTrue(messages.last().contains("workflows=1 failedStep=failing errorType=StorageDown"))
+      assertFalse(messages.last().contains("PatientError"))
       assertFalse(messages.any { it.contains("Bob Sensitive") || it.contains("patient payload") })
+    }
+  }
+
+  @Test
+  fun `a result failure does not blame the last successful step`() = runTest {
+    withUseCaseLogs { events ->
+      val run = useCase<Patient, StorageDown, Patient>("RegisterPatient") {
+        startWith { it }.then(register).result { raise(StorageDown("private detail")) }
+      }
+
+      assertTrue(run(Patient("Bob")).isLeft())
+      val finish = events.last().formattedMessage
+      assertTrue(finish.contains("errorType=StorageDown"))
+      assertFalse(finish.contains("failedStep="))
+      assertFalse(finish.contains("private detail"))
+    }
+  }
+
+  @Test
+  fun `an unexpected failure logs only its class and step`() = runTest {
+    withUseCaseLogs { events ->
+      val defect = workflow<Patient, Patient, Nothing>("save") { error("private message") }
+
+      assertTrue(registerPatient(defect)(RegisterPatient("Bob")).isLeft())
+      val finish = events.last()
+      assertTrue(finish.formattedMessage.contains("failedStep=save errorType=IllegalStateException"))
+      assertFalse(finish.formattedMessage.contains("private message"))
+      assertNull(finish.throwableProxy)
+    }
+  }
+
+  @Test
+  fun `a throwing error mapper still logs the original failure`() = runTest {
+    withUseCaseLogs { events ->
+      val run: UseCase<Patient, String, Patient> = useCase("Save", errors = { _: Failure<StorageDown> -> error("bad mapper") }) {
+        startWith { it }.then(failing).result { it }
+      }
+
+      assertFailsWith<IllegalStateException> { run(Patient("Bob")) }
+      assertTrue(events.last().formattedMessage.contains("failedStep=failing errorType=StorageDown"))
+    }
+  }
+
+  @Test
+  fun `disabling summary fields also omits failure details`() = runTest {
+    withUseCaseLogs { events ->
+      val config = useCaseConfig { defaultSummaryFields(DefaultSummaryFields.Disabled) }
+
+      assertTrue(registerPatient(failing, config = config)(RegisterPatient("Bob")).isLeft())
+      assertEquals("UseCase invocation finished name=RegisterPatient outcome=failure", events.last().formattedMessage)
+    }
+  }
+
+  @Test
+  fun `existing custom failure fields take precedence without duplicate keys`() = runTest {
+    withUseCaseLogs { events ->
+      val run = registerPatient(failing) {
+        failure {
+          field("failedStep", "custom-step")
+          field("errorType", "custom-type")
+        }
+      }
+
+      assertTrue(run(RegisterPatient("Bob")).isLeft())
+      val message = events.last().formattedMessage
+      assertEquals(2, events.size)
+      assertEquals(listOf("failedStep=custom-step", "errorType=custom-type"),
+        message.split(" ").filter { it.startsWith("failedStep=") || it.startsWith("errorType=") })
+    }
+  }
+
+  @Test
+  fun `overlapping requests keep failure details with their own correlation id`() = runTest {
+    withUseCaseLogs { events ->
+      val entered = CompletableDeferred<Unit>()
+      val resume = CompletableDeferred<Unit>()
+      val run = useCase<Int, StorageDown, Int>("Save") {
+        startWith { it }.then("store") { value ->
+          if (value == 1) {
+            entered.complete(Unit)
+            resume.await()
+          } else {
+            raise(StorageDown("private detail"))
+          }
+          value
+        }.result { it }
+      }
+
+      val first = async { run(1, WorkflowContext.of(WorkflowContext.CORRELATION_ID to "first")) }
+      entered.await()
+      assertTrue(run(2, WorkflowContext.of(WorkflowContext.CORRELATION_ID to "second")).isLeft())
+      resume.complete(Unit)
+      assertEquals(Either.Right(1), first.await())
+
+      val finishes = events.filter { "finished" in it.formattedMessage }
+      assertEquals(listOf("second", "first"), finishes.map { it.mdcPropertyMap["correlationId"] })
+      assertTrue(finishes.first().formattedMessage.contains("failedStep=store errorType=StorageDown"))
+      assertFalse(finishes.last().formattedMessage.contains("errorType="))
     }
   }
 
@@ -179,7 +284,13 @@ class UseCaseLoggingTest {
     val logger = LoggerFactory.getLogger("io.liquidsoftware.workflow.UseCase") as Logger
     val previousLevel = logger.level
     val previousAdditive = logger.isAdditive
-    val appender = ListAppender<ILoggingEvent>().apply { start() }
+    val appender = object : ListAppender<ILoggingEvent>() {
+      override fun append(event: ILoggingEvent) {
+        // Logback reads the MDC lazily. Snapshot it while the request is in scope.
+        event.prepareForDeferredProcessing()
+        super.append(event)
+      }
+    }.apply { start() }
 
     logger.level = Level.DEBUG
     logger.isAdditive = false
