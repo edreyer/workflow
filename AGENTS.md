@@ -172,3 +172,9 @@ are not compiled, so check them by hand.
 - A release sets `version` in `build.gradle.kts` and dates the `CHANGELOG.md`
   section. The maintainer publishes from `main` with
   `./gradlew publishAllPublicationsToCentralPortal`.
+- Maven Central limits each organization's monthly file count, release size and
+  release count (https://central.sonatype.com/publishing/usage).
+  `gradle.properties` turns off Gradle's optional `.sha256`/`.sha512` checksums,
+  because Central requires only `.md5` and `.sha1`. To see what a release adds,
+  `./gradlew nmcpZipAllPublications` builds the signed bundle in
+  `build/nmcp/zip/` without uploading it.
