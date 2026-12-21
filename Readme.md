@@ -56,22 +56,14 @@ Workflow runs inside one request. It doesn't persist work or resume after a rest
 
 *When a step fails, how can you tell what ran and where the use case stopped?*
 
-One [`onSummary` listener](docs/tutorial/13-observability.md#summaries) receives the outcome and timing of every step that ran. Compare two runs of [the same checkout](src/test/kotlin/io/liquidsoftware/workflow/OrderProcessingExampleTest.kt). The caller supplies the correlation IDs. Timings are illustrative.
+Workflow collects metadata as a use case runs. Register an [`onSummary` listener](docs/tutorial/13-observability.md#summaries) to receive a summary when the use case succeeds or fails.
 
-| `ProcessOrder` | Approved (`req-101`) | Declined (`req-102`) |
-|---|---|---|
-| Caller receives | `OrderReceipt` | `ApiError(402, "payment-declined")` |
-| Total duration | 325 ms | 254 ms |
-| Inventory check | Passed | Passed |
-| Payment | Succeeded in 151 ms | Failed in 153 ms |
-| Shipment and confirmation | Both ran | Neither ran |
-| Events emitted | 4 | 1 |
+- **Use case** — name, outcome, total duration and correlation ID if the caller supplied one.
+- **Each step that ran** — step ID, start and end times, duration and outcome.
+- **Events and background work** — number of events emitted and any failures in work started with `thenLaunch`.
+- **Failure details** — error type, whether it was unexpected and the ID of the failing step when applicable. Workflow redacts error messages by default.
 
-For `req-102`, the caller gets a public error. The summary identifies the original error type and the step that raised it.
-
-    rootError = RootErrorInfo(type=PaymentDeclined, unexpected=false, message=null, workflowId=capture-payment)
-
-`unexpected=false` tells you the payment step raised a typed error. Workflow redacts the message by default. Keep customer data out of step names.
+In the [declined payment example](src/test/kotlin/io/liquidsoftware/workflow/OrderProcessingExampleTest.kt), the summary shows that the stock check succeeded and `capture-payment` raised `PaymentDeclined` (`unexpected=false`). Shipping never ran.
 
 ## Installation
 
