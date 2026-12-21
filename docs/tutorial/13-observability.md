@@ -54,7 +54,7 @@ summary.withErrorMessages().rootError  // ... message = "LimitExceeded(customerI
 
 ## Debug Logs
 
-Enable DEBUG for `io.liquidsoftware.workflow.UseCase` to see each invocation start and finish. Here are two finish logs with the default fields on `main`.
+Enable DEBUG for `io.liquidsoftware.workflow.UseCase` to see each invocation start and finish. Here are two finish logs with the default fields in 0.13.0.
 
 ```text
 UseCase invocation finished name=PlaceOrder outcome=success durationMs=12 events=0 workflows=2

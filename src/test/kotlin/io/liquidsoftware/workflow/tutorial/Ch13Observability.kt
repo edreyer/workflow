@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 // Tutorial chapter 13: docs/tutorial/13-observability.md
 
@@ -60,8 +61,8 @@ class Ch13ObservabilityTest {
     val metrics = Metrics()
     val useCase = placeOrder(appConfig(metrics))
 
-    val _ = useCase(PlaceOrder("c-1", 1_000))
-    val _ = useCase(PlaceOrder("c-1", 99_000))
+    assertTrue(useCase(PlaceOrder("c-1", 1_000)).isRight())
+    assertTrue(useCase(PlaceOrder("c-1", 99_000)).isLeft())
 
     assertEquals(listOf("PlaceOrder ok", "PlaceOrder failed at check-limit"), metrics.recorded)
   }
@@ -69,7 +70,8 @@ class Ch13ObservabilityTest {
   @Test
   fun `error messages are redacted unless asked for`() = runTest {
     val summaries = mutableListOf<UseCaseSummary>()
-    val _ = placeOrder(useCaseConfig { onSummary { summaries += it } })(PlaceOrder("c-1", 99_000))
+    val useCase = placeOrder(useCaseConfig { onSummary { summaries += it } })
+    assertTrue(useCase(PlaceOrder("c-1", 99_000)).isLeft())
     val summary = summaries.single()
 
     assertEquals(listOf("check-limit"), summary.executions.map { it.workflowId })
@@ -91,7 +93,7 @@ class Ch13ObservabilityTest {
     val extra = mutableListOf<String>()
     val config = useCaseConfig(appConfig(metrics)) { onSummary { extra += it.useCaseName } }
 
-    val _ = placeOrder(config)(PlaceOrder("c-1", 1_000))
+    assertTrue(placeOrder(config)(PlaceOrder("c-1", 1_000)).isRight())
 
     assertEquals(listOf("PlaceOrder ok"), metrics.recorded)
     assertEquals(listOf("PlaceOrder"), extra)

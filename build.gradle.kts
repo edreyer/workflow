@@ -11,7 +11,7 @@ plugins {
 }
 
 group = "io.liquidsoftware"
-version = "0.12.1"
+version = "0.13.0"
 
 repositories {
   mavenCentral()
@@ -70,10 +70,8 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 tasks.register<Jar>("javadocJar") {
-  val dokkaJavadoc = tasks.named("dokkaGenerate")
-  dependsOn(dokkaJavadoc)
   archiveClassifier.set("javadoc")
-  from(dokkaJavadoc.map { it.outputs.files })
+  from(tasks.named("dokkaGeneratePublicationJavadoc"))
 }
 
 publishing {

@@ -12,6 +12,7 @@ import io.liquidsoftware.workflow.useCaseConfig
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 // Tutorial chapter 11: docs/tutorial/11-sub-pipelines.md
 
@@ -65,7 +66,7 @@ class Ch11SubPipelinesTest {
   @Test
   fun `the sub-pipeline's steps keep their own ids`() = runTest {
     summaries.clear()
-    val _ = placeOrder(PlaceOrder("c1", listOf("a")))
+    assertTrue(placeOrder(PlaceOrder("c1", listOf("a"))).isRight())
 
     assertEquals(listOf("take-payment", "check-items", "pack", "ship"), summaries.single().executions.map { it.workflowId })
   }
