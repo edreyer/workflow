@@ -13,8 +13,8 @@ See [Upgrading to v0.13.0](docs/migrations/0.13.0.md).
 - Built with Kotlin 2.5.0. Projects that use the library need Kotlin 2.4 or later: a Kotlin compiler can read metadata at most one release newer than itself.
 - Added [recipes](docs/recipes/README.md) for Ktor, Spring Boot, Micrometer metrics, publishing domain events, transactions, blocking and Java callers, and validating input with impossible. The Micrometer, domain events and Java callers recipes are tests under `src/test/kotlin/io/liquidsoftware/workflow/recipes/`, and `RecipeSnippetsTest` keeps their pages in step with that code.
 - Updated the checkout tutorials to save before sending confirmation and show when to reconcile or safely retry a payment after a lost reply.
-- Added a [README guide](Readme.md#what-should-i-extract) to choosing between `UseCase`, `Workflow` and `Pipeline`, with an example of Kotlin type inference.
-- Made the README registration example self-contained, added [setup instructions for running the tutorial outside the repository](docs/tutorial/README.md#run-in-your-own-project), and clarified release differences and transactional outbox writes. The checkout example now rejects nonpositive quantities before charging.
+- Added a [runnable README quickstart](Readme.md#quick-example) showing a successful quote and a typed rejection, plus a [guide to choosing between `UseCase`, `Workflow` and `Pipeline`](Readme.md#what-should-i-extract). The [full guide](docs/guide.md) includes the self-contained registration example and Kotlin type inference.
+- Added [setup instructions for running the tutorial outside the repository](docs/tutorial/README.md#run-in-your-own-project) and clarified release differences and transactional outbox writes. The checkout example now rejects nonpositive quantities before charging.
 
 ## 0.12.1 - 2026-10-21
 
@@ -104,6 +104,8 @@ Breaking release. See [Migrating to v0.9.0 Typed Pipelines](docs/migrations/0.9.
 
 ## 0.8.0 - 2026-06-28
 
+See [Migrating to v0.8.0 Use Case Logging](docs/migrations/0.8.0-use-case-logging.md).
+
 - Updated Kotlin to 2.4.0.
 - Verified the build with the existing Java 25 toolchain.
 - Added startup-time `useCaseLoggingGlobalConfig { ... }` for configuring use case invocation log formatting.
@@ -121,6 +123,8 @@ Breaking release. See [Migrating to v0.9.0 Typed Pipelines](docs/migrations/0.9.
 - Migration note: ordinary `useCase { ... }` consumers do not need changes; consumers with explicit `UseCaseBuilder<I, O>` extension/helper signatures should update them to include the new error type parameter.
 
 ## 0.7.0 - 2026-05-28
+
+See [Migrating from v0.6.0 to v0.7.0](docs/migrations/0.7.0-use-cases.md).
 
 - Replaced the v0.6.0 typed-boundary API with a single callable `UseCase<I, E, O>` model.
 - Changed the primary `useCase { ... }` DSL to define public input, workflow steps, error mapping, and output projection in one place.
