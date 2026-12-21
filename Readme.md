@@ -8,14 +8,18 @@ Workflow is a Kotlin library for composing application use cases from small, typ
 
 **Can we charge a customer before we know the books are in stock?**
 
-When checkout is spread across service classes and application layers, the use case is often implicit. Even if each class is easy to read, finding the answer means tracing calls across the codebase.
-
-Workflow makes the sequence explicit. Your existing services still do the work. [One Kotlin use case](docs/make-use-cases-explicit.md#example) spells out the order in which they run.
+When checkout is implicit, answering that question means tracing calls across service classes and application layers. Workflow puts [the whole use case](docs/make-use-cases-explicit.md#example) in one place. Your existing services still do the work.
 
 **Check stock → Take payment → Prepare shipment**
 
-- **Let Kotlin enforce the order.** Payment requires an `InStockOrder`. Remove the inventory check and checkout won't compile.
-- **Return typed errors.** Callers can handle `OutOfStock` and `PaymentDeclined` separately.
+### Catch mistakes before the first request
+
+- **At compile time**, Kotlin checks that the steps fit together and the use case returns its declared result type. Payment requires an `InStockOrder`. Remove the inventory check and checkout won't compile.
+- **When you build the use case**, Workflow rejects invalid settings such as a zero or negative [timeout on the payment step](docs/tutorial/10-resilience.md#three-combinators). Build your use cases at application startup to catch these mistakes before accepting traffic.
+
+### Know what happened on each request
+
+- **Handle typed errors.** Callers can respond differently to `OutOfStock` and `PaymentDeclined`.
 - **Test the business rule.** Test a step in isolation or [verify that a sold-out item means zero payment attempts](src/test/kotlin/io/liquidsoftware/workflow/OrderProcessingExampleTest.kt).
 - **See what ran.** [Execution summaries](docs/tutorial/13-observability.md) show step timings and where a request failed. Keep customer data out of step names.
 
