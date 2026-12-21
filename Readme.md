@@ -1,8 +1,23 @@
 # Workflow
 
-Write a Kotlin use case as a sequence of named steps. Read the business rules in order, let the compiler check what each step receives, and return a typed result to the caller.
+Workflow is a Kotlin library for composing application use cases from small, typed steps.
 
-Named steps appear in [execution summaries](docs/tutorial/13-observability.md). You can see where a request failed without printing customer data. Keep step names free of personal information.
+[Quick example](#quick-example) · [Installation](#installation)
+
+## Why Workflow?
+
+**Can we charge a customer before we know the books are in stock?**
+
+When checkout is spread across service classes and application layers, the use case is often implicit. Even if each class is easy to read, finding the answer means tracing calls across the codebase.
+
+Workflow makes the sequence explicit. Your existing services still do the work. [One Kotlin use case](docs/make-use-cases-explicit.md#example) spells out the order in which they run.
+
+**Check stock → Take payment → Prepare shipment**
+
+- **Let Kotlin enforce the order.** Payment requires an `InStockOrder`. Remove the inventory check and checkout won't compile.
+- **Return typed errors.** Callers can handle `OutOfStock` and `PaymentDeclined` separately.
+- **Test the business rule.** Test a step in isolation or [verify that a sold-out item means zero payment attempts](src/test/kotlin/io/liquidsoftware/workflow/OrderProcessingExampleTest.kt).
+- **See what ran.** [Execution summaries](docs/tutorial/13-observability.md) show step timings and where a request failed. Keep customer data out of step names.
 
 Workflow runs inside one request. It doesn't persist work or resume after a restart.
 
