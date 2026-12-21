@@ -8,7 +8,10 @@ import kotlinx.coroutines.test.runTest
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * The order-processing example from the docs, kept compiling and passing.
@@ -134,8 +137,11 @@ class OrderProcessingExampleTest {
     }
 
   // Use case
+  private val summaries = mutableListOf<UseCaseSummary>()
+  private val config = useCaseConfig { onSummary { summaries += it } }
+
   private val processOrder: UseCase<ProcessOrder, ApiError, OrderReceipt> =
-    useCase(name = "ProcessOrder", errors = ::toApiError) {
+    useCase(name = "ProcessOrder", errors = ::toApiError, config = config) {
       startWith { command -> OrderDraft(command.orderId, command.items, command.paymentToken) }
         .then(validateOrder)
         .parallelJoin(calculateSubtotal, calculateTax) { subtotal, tax ->
@@ -158,11 +164,21 @@ class OrderProcessingExampleTest {
   fun `processes an order end to end`() = runTest {
     val orderId = UUID.randomUUID()
 
-    val receipt = assertIs<Either.Right<OrderReceipt>>(processOrder(ProcessOrder(orderId, items, "tok"))).value
+    val context = WorkflowContext.of(WorkflowContext.CORRELATION_ID to "req-101")
+    val receipt = assertIs<Either.Right<OrderReceipt>>(processOrder(ProcessOrder(orderId, items, "tok"), context)).value
 
     assertEquals("TRACK-${orderId.toString().take(8)}", receipt.trackingNumber)
     assertEquals(1, payments.attempts)
     assertEquals(1, shipping.shipments)
+
+    val summary = summaries.single()
+    assertEquals("ProcessOrder", summary.useCaseName)
+    assertEquals("req-101", summary.correlationId)
+    assertTrue(summary.succeeded)
+    assertEquals(8, summary.executions.size) // Includes both pricing branches and the join itself.
+    assertTrue(summary.executions.all { it.succeeded })
+    assertEquals(4, summary.eventsCount)
+    assertNull(summary.rootError)
   }
 
   @Test
@@ -182,8 +198,23 @@ class OrderProcessingExampleTest {
 
   @Test
   fun `a declined payment stops checkout before shipment`() = runTest {
-    assertEquals(Either.Left(ApiError(402, "payment-declined")), processOrder(ProcessOrder(UUID.randomUUID(), items, "declined")))
+    val context = WorkflowContext.of(WorkflowContext.CORRELATION_ID to "req-102")
+    val result = processOrder(ProcessOrder(UUID.randomUUID(), items, "declined"), context)
+    assertEquals(Either.Left(ApiError(402, "payment-declined")), result)
     assertEquals(1, payments.attempts)
     assertEquals(0, shipping.shipments)
+
+    val summary = summaries.single()
+    assertEquals("req-102", summary.correlationId)
+    assertFalse(summary.succeeded)
+    assertEquals(6, summary.executions.size)
+    assertEquals("capture-payment", summary.executions.single { !it.succeeded }.workflowId)
+    assertTrue(summary.executions.any { it.workflowId == "check-inventory" && it.succeeded })
+    assertTrue(summary.executions.none { it.workflowId == "prepare-shipment" || it.workflowId == "send-confirmation" })
+    assertEquals(1, summary.eventsCount)
+    assertEquals(
+      RootErrorInfo(type = "PaymentDeclined", unexpected = false, message = null, workflowId = "capture-payment"),
+      summary.rootError,
+    )
   }
 }

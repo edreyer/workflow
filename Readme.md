@@ -16,12 +16,26 @@ When checkout is implicit, answering that question means tracing calls across se
 
 - **At compile time**, Kotlin checks that the steps fit together and the use case returns its declared result type. Payment requires an `InStockOrder`. Remove the inventory check and checkout won't compile.
 - **When you build the use case**, Workflow rejects invalid settings such as a zero or negative [timeout on the payment step](docs/tutorial/10-resilience.md#three-combinators). Build your use cases at application startup to catch these mistakes before accepting traffic.
+- **In tests**, run a step in isolation or [verify that a sold-out item means zero payment attempts](src/test/kotlin/io/liquidsoftware/workflow/OrderProcessingExampleTest.kt).
 
-### Know what happened on each request
+### See where checkout stopped
 
-- **Handle typed errors.** Callers can respond differently to `OutOfStock` and `PaymentDeclined`.
-- **Test the business rule.** Test a step in isolation or [verify that a sold-out item means zero payment attempts](src/test/kotlin/io/liquidsoftware/workflow/OrderProcessingExampleTest.kt).
-- **See what ran.** [Execution summaries](docs/tutorial/13-observability.md) show step timings and where a request failed. Keep customer data out of step names.
+One [`onSummary` listener](docs/tutorial/13-observability.md#summaries) receives the outcome and timing of every step that ran. Compare two runs of [the same checkout](src/test/kotlin/io/liquidsoftware/workflow/OrderProcessingExampleTest.kt). The caller supplies the correlation IDs. Timings are illustrative.
+
+| `ProcessOrder` | Approved (`req-101`) | Declined (`req-102`) |
+|---|---|---|
+| Caller receives | `OrderReceipt` | `ApiError(402, "payment-declined")` |
+| Total duration | 325 ms | 254 ms |
+| Inventory check | Passed | Passed |
+| Payment | Succeeded in 151 ms | Failed in 153 ms |
+| Shipment and confirmation | Both ran | Neither ran |
+| Events emitted | 4 | 1 |
+
+For `req-102`, the caller gets a public error while the summary preserves the original failure.
+
+    rootError = RootErrorInfo(type=PaymentDeclined, unexpected=false, message=null, workflowId=capture-payment)
+
+`unexpected=false` tells you the payment step raised a typed error. Workflow redacts the message by default. Keep customer data out of step names.
 
 Workflow runs inside one request. It doesn't persist work or resume after a restart.
 
