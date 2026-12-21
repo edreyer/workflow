@@ -8,8 +8,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
-/** The README quick example, kept compiling. */
-class ReadmeExampleTest {
+/** Registration, use case delegation and context examples from docs/guide.md. */
+class RegistrationExampleTest {
 
   interface UserRepository {
     fun exists(email: String): Boolean
@@ -68,10 +68,10 @@ class ReadmeExampleTest {
     registerUser(users)(RegisterUser("person@example.com", "password"))
 
   class RegisterUserUseCase(users: UserRepository) :
-    UseCase<RegisterUser, ApiError, UserDto> by ReadmeExampleTest().registerUser(users)
+    UseCase<RegisterUser, ApiError, UserDto> by RegistrationExampleTest().registerUser(users)
 
   @Test
-  fun `readme example`() = runTest {
+  fun `registration succeeds and rejects duplicate or blank emails`() = runTest {
     val users = InMemoryUsers()
     val register = registerUser(users)
 
