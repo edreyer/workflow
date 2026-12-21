@@ -38,9 +38,9 @@ suspend fun main() {
 
 An **implicit use case** is one you have to piece together from calls scattered across controllers, service classes and repositories. Each class can be easy to read while the business rules that connect them are hard to find.
 
-Take the book order above. **Can we charge the customer before we know the books are in stock?**
+For example, the bookstore must **confirm that the books are in stock before charging the customer**.
 
-With an **explicit use case**, you can read the answer in [the checkout definition](docs/make-use-cases-explicit.md#example). Your existing services still do the work. The use case spells out when each one runs.
+An **explicit use case** puts that rule in one place. In [the Kotlin code for `ProcessOrder`](docs/make-use-cases-explicit.md#example), `checkInventory` runs before `capturePayment`. If a book is out of stock, checkout stops without calling the payment service.
 
 **Check stock → Take payment → Prepare shipment**
 
@@ -52,7 +52,9 @@ Workflow runs inside one request. It doesn't persist work or resume after a rest
 - **When you build the use case**, Workflow rejects invalid settings such as a zero or negative [timeout on the payment step](docs/tutorial/10-resilience.md#three-combinators). Build your use cases at application startup to catch these mistakes before accepting traffic.
 - **In tests**, run a step in isolation or [verify that a sold-out item means zero payment attempts](src/test/kotlin/io/liquidsoftware/workflow/OrderProcessingExampleTest.kt).
 
-## See where checkout stopped
+## The Unhappy Path of Use Case Execution
+
+*When a step fails, how can you tell what ran and where the use case stopped?*
 
 One [`onSummary` listener](docs/tutorial/13-observability.md#summaries) receives the outcome and timing of every step that ran. Compare two runs of [the same checkout](src/test/kotlin/io/liquidsoftware/workflow/OrderProcessingExampleTest.kt). The caller supplies the correlation IDs. Timings are illustrative.
 
