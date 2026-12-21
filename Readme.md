@@ -31,7 +31,7 @@ One [`onSummary` listener](docs/tutorial/13-observability.md#summaries) receives
 | Shipment and confirmation | Both ran | Neither ran |
 | Events emitted | 4 | 1 |
 
-For `req-102`, the caller gets a public error while the summary preserves the original failure.
+For `req-102`, the caller gets a public error. The summary identifies the original error type and the step that raised it.
 
     rootError = RootErrorInfo(type=PaymentDeclined, unexpected=false, message=null, workflowId=capture-payment)
 
