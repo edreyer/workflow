@@ -1,16 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.13.0 - 2026-12-21
 
-See [Upgrading to v0.13.0](docs/migrations/0.13.0.md).
+The public API and ABI are unchanged. Review [the upgrade guide](docs/migrations/0.13.0.md) for changes to timeout handling, launched work, logging and compiler warnings.
 
 - Failed use cases now log `errorType` and, for step failures, `failedStep` in the default DEBUG finish log. Error messages remain redacted.
 - Fixed `UseCaseSummary.eventsCount` undercounting successful branches when a reusable `parallelJoin` failed in `then`, `thenIf` or `branch`. These counts now match an inline join.
 - Fixed `thenLaunch` losing the main outcome when a launched step cancelled itself. Child coroutines attached to that step now finish before Workflow collects its events and records the execution. Caller cancellation still propagates.
 - Fixed local `withTimeout` failures in `startWith` and `result`. Like named steps, these blocks now report `Failure.Unexpected` to the error mapper and produce a failure summary. Caller cancellation and enclosing deadlines still propagate.
-
-- The API is marked `@MustUseReturnValues`. With Kotlin 2.5 or later, ignoring a `Pipeline`, a step returned by a combinator such as `timeout` or `mapError`, the result of `withErrorMessages()`, or the `Either` a use case or step returns is a compiler warning. The ABI is unchanged.
-- Built with Kotlin 2.5.0. Projects that use the library need Kotlin 2.4 or later: a Kotlin compiler can read metadata at most one release newer than itself.
+- The API is marked `@MustUseReturnValues`. With Kotlin 2.5 or later, ignoring a `Pipeline`, a step returned by a combinator such as `timeout` or `mapError`, the result of `withErrorMessages()`, or the `Either` a use case or step returns is a compiler warning.
+- Built with Kotlin 2.5.0 and Arrow 2.3.0.1. Consumers need Kotlin 2.4 or later and Java 17 or later.
+- Fixed the Javadoc JAR so it contains the generated API documentation. The tutorial tests now compile on Kotlin 2.4 without experimental compiler flags.
 - Added [recipes](docs/recipes/README.md) for Ktor, Spring Boot, Micrometer metrics, publishing domain events, transactions, blocking and Java callers, and validating input with impossible. The Micrometer, domain events and Java callers recipes are tests under `src/test/kotlin/io/liquidsoftware/workflow/recipes/`, and `RecipeSnippetsTest` keeps their pages in step with that code.
 - Updated the checkout tutorials to save before sending confirmation and show when to reconcile or safely retry a payment after a lost reply.
 - Added a [runnable README quickstart](Readme.md#quick-example) showing a successful quote and a typed rejection, plus a [guide to choosing between `UseCase`, `Workflow` and `Pipeline`](Readme.md#what-should-i-extract). The [full guide](docs/guide.md) includes the self-contained registration example and Kotlin type inference.

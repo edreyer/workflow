@@ -4,7 +4,7 @@ Start with the [runnable quick example](../Readme.md#quick-example) for a first 
 
 ## Version note
 
-This guide describes `main`. The [failure log fields](#observability-and-data-safety) are new since 0.12.1. On 0.12.1, a local `withTimeout` in `startWith` or `result` can escape the error mapper. A launched step that cancels itself can cancel the call, and a failed reusable `parallelJoin` can undercount successful branches' events. See the [unreleased fixes](../CHANGELOG.md#unreleased) and [0.13.0 migration guide](migrations/0.13.0.md).
+This guide covers 0.13.0. If you're upgrading from 0.12.1, see the [release notes](../CHANGELOG.md#0130---2026-12-21) and [migration guide](migrations/0.13.0.md) for changes to [failure logs](#observability-and-data-safety), local timeouts, launched work and event counts.
 
 ## Register a user
 
