@@ -79,7 +79,7 @@ public fun <I, E, R, O> useCase(
  *
  * All functions are safe to call from coroutines you start yourself, as long as they finish before the block does.
  */
-public class UseCaseScope internal constructor(private val run: UseCaseRun, private val inside: String? = null) {
+public class UseCaseScope internal constructor(private val run: UseCaseRun, private val inside: StepRun? = null) {
   /** The request metadata the caller passed. */
   public val context: UseCaseContext get() = run.context
 
@@ -91,7 +91,7 @@ public class UseCaseScope internal constructor(private val run: UseCaseRun, priv
    * @param name A stable name for logs and summaries. Do not include user or request data.
    */
   public suspend fun <A> step(name: String, block: suspend UseCaseScope.() -> A): A =
-    run.record(name, parent = inside) { UseCaseScope(run, name).block() }
+    run.record(name, parent = inside) { UseCaseScope(run, inside = it).block() }
 
   /**
    * Runs [block] as a step that can be undone. If the use case later fails, crashes or is cancelled, [undo] runs with
@@ -110,7 +110,7 @@ public class UseCaseScope internal constructor(private val run: UseCaseRun, priv
     undo: suspend context(Raise<Any?>) (value: A) -> Any?,
     block: suspend UseCaseScope.() -> A,
   ): A {
-    val value = run.record(name, parent = inside) { UseCaseScope(run, name).block() }
+    val value = run.record(name, parent = inside) { UseCaseScope(run, inside = it).block() }
     if (value !is Either.Left<*>) run.undoLater(name) { raise -> undo(raise, value) }
     return value
   }
@@ -196,7 +196,7 @@ public class UseCaseScope internal constructor(private val run: UseCaseRun, priv
     block: suspend context(Raise<Any?>) UseCaseScope.() -> A,
   ) {
     require(timeout == null || timeout.isPositive()) { "timeout must be positive, was $timeout" }
-    run.launch(name, timeout ?: run.config.launchTimeout) { raise -> block(raise, UseCaseScope(run, name)) }
+    run.launch(name, timeout ?: run.config.launchTimeout) { raise, step -> block(raise, UseCaseScope(run, inside = step)) }
   }
 
   /**

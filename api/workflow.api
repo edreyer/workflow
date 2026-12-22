@@ -76,7 +76,7 @@ public final class io/liquidsoftware/workflow/StepRun {
 	public final fun getFailure ()Lio/liquidsoftware/workflow/Failure;
 	public final fun getName ()Ljava/lang/String;
 	public final fun getOutcome ()Lio/liquidsoftware/workflow/Outcome;
-	public final fun getParent ()Ljava/lang/String;
+	public final fun getParent ()Lio/liquidsoftware/workflow/StepRun;
 	public final fun getStartedAt ()Ljava/time/Instant;
 	public fun toString ()Ljava/lang/String;
 }

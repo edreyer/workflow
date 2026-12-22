@@ -277,7 +277,7 @@ Add your own values with `logField("items", command.items.size)`. The log contai
 | Property | What it tells |
 |---|---|
 | `outcome` | `Succeeded`, `Failed` (you raised an error), `Crashed` (an exception) or `Cancelled` (the caller gave up) |
-| `duration`, `steps` | How long the use case and each of its steps took, and how each step ended. A step inside another one has that step as its `parent`, whose time includes it. |
+| `duration`, `steps` | How long the use case and each of its steps took, and how each step ended. A step inside another one has that step's `StepRun` as its `parent`, whose time includes it. |
 | `stoppedAt`, `errorType` | The step where it stopped, and the class name of the error or exception |
 | `failure` | The error or exception itself, which can hold user data |
 | `launchedFailures` | Names of launched steps that failed or ran out of time |
