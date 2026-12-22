@@ -43,6 +43,18 @@ class Metrics {
 // "PlaceOrder ok", "PlaceOrder failed at check-limit"
 ```
 
+## Crashes
+
+A step that throws is a bug or an outage, so the exception is always logged at ERROR, whatever your error mapper does with it. The log names the step and keeps the stack trace. Messages are redacted because they can contain user data:
+
+```text
+ERROR UseCase crashed name=PlaceOrder step=charge-card
+java.lang.IllegalStateException (message redacted)
+    at com.example.PaymentGateway.charge(PaymentGateway.kt:42)
+```
+
+If messages are safe in your logs, turn them on with `logExceptionMessages(true)` in `useCaseConfig`. Raised errors are ordinary outcomes and are not logged this way.
+
 ## Redacted Error Messages
 
 An error's message can contain user data. `OrderError.LimitExceeded` holds a customer id, for example. So `rootError.message` is `null` by default. When you know messages are safe for your environment, `withErrorMessages()` returns a copy that includes them:
@@ -54,7 +66,7 @@ summary.withErrorMessages().rootError  // ... message = "LimitExceeded(customerI
 
 ## Debug Logs
 
-Enable DEBUG for `io.liquidsoftware.workflow.UseCase` to see each invocation start and finish. Here are two finish logs with the default fields in 0.13.0.
+Enable DEBUG for `io.liquidsoftware.workflow.UseCase` to see each invocation start and finish. Here are two finish logs with the default fields in 0.14.0.
 
 ```text
 UseCase invocation finished name=PlaceOrder outcome=success durationMs=12 events=0 workflows=2
@@ -79,6 +91,7 @@ A logging block that throws never changes the use case's result.
 
 - `useCaseConfig { }` builds one config for the application; pass it to each use case.
 - `onSummary` reports the failing step's id when a step fails. A failure in `startWith` or `result` has no step id.
+- Exceptions are logged at ERROR with a stack trace.
 - Error messages are redacted unless you call `withErrorMessages()`.
 - `.logging { }` adds explicit fields to the debug log.
 

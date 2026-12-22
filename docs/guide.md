@@ -4,7 +4,7 @@ Start with the [runnable quick example](../Readme.md#quick-example) for a first 
 
 ## Version note
 
-This guide covers 0.13.0. If you're upgrading from 0.12.1, see the [release notes](../CHANGELOG.md#0130---2026-12-21) and [migration guide](migrations/0.13.0.md) for changes to [failure logs](#observability-and-data-safety), local timeouts, launched work and event counts.
+This guide covers 0.14.0, which is not released yet. If you're upgrading from 0.12.1, see the [release notes](../CHANGELOG.md#0140---unreleased) and [migration guide](migrations/0.14.0.md) for changes to [failure logs](#observability-and-data-safety), local timeouts, launched work and event counts.
 
 ## Register a user
 

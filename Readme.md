@@ -69,7 +69,7 @@ In the [declined payment example](src/test/kotlin/io/liquidsoftware/workflow/Ord
 
 Save the [quote example](#quick-example) as `src/main/kotlin/Main.kt`.
 
-In an existing Kotlin/JVM app with Maven Central, add `implementation("io.liquidsoftware:workflow:0.12.1")` to `dependencies` and run `main` in your IDE. Use Kotlin 2.4+ and Java 17+. The example uses [0.12.1 from Maven Central](https://central.sonatype.com/artifact/io.liquidsoftware/workflow). Linked guides also cover [changes in 0.13.0](docs/guide.md#version-note).
+In an existing Kotlin/JVM app with Maven Central, add `implementation("io.liquidsoftware:workflow:0.12.1")` to `dependencies` and run `main` in your IDE. Use Kotlin 2.4+ and Java 17+. The example uses [0.12.1 from Maven Central](https://central.sonatype.com/artifact/io.liquidsoftware/workflow). Linked guides also cover [changes in 0.14.0](docs/guide.md#version-note).
 
 For a new project, use Gradle 9.9.4 and JDK 17. Create these two files alongside the `src` directory.
 
@@ -124,4 +124,4 @@ Only `Workflow` puts its error last. The `useCase` builder takes `InvalidQuantit
 - [Choose a design](docs/design-guidance.md) or read [why use cases deserve a name](docs/make-use-cases-explicit.md).
 - [Look up an API](docs/reference.md) or [connect a framework](docs/recipes/README.md).
 - [Explore the full guide](docs/guide.md) for registration, repositories, error mapping and testing.
-- [Check release notes](CHANGELOG.md) or [upgrade to 0.13.0](docs/migrations/0.13.0.md).
+- [Check release notes](CHANGELOG.md) or [upgrade to 0.14.0](docs/migrations/0.14.0.md).

@@ -18,8 +18,8 @@ calls it, but it goes wrong in three ways:
   branches and launched work run in coroutines of their own. Some writes would quietly
   run outside the transaction.
 - **It can't roll back what matters.** A captured payment or a sent email stays done
-  when the database rolls back. Those need a typed error and a compensating step
-  (`recover`), whatever the transaction does.
+  when the database rolls back. The step that saves has to undo them itself when it
+  fails, and catch exceptions too: `recover` handles only raised errors.
 
 So: steps that talk to other systems run outside any transaction, and the step that
 persists the result owns a short one. When other systems must hear about the change,
