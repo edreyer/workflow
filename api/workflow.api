@@ -190,6 +190,7 @@ public final class io/liquidsoftware/workflow/UseCaseConfig$Companion {
 public final class io/liquidsoftware/workflow/UseCaseConfigBuilder {
 	public final fun defaultSummaryFields (Lio/liquidsoftware/workflow/DefaultSummaryFields;)V
 	public final fun launchTimeout-LRDsOJo (J)V
+	public final fun logExceptionMessages (Z)V
 	public final fun onSummary (Lkotlin/jvm/functions/Function1;)V
 	public final fun outcomeStyle (Lio/liquidsoftware/workflow/OutcomeStyle;)V
 }

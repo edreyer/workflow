@@ -489,6 +489,16 @@ Logged fields are intentionally limited to operational metadata:
 
 The finish log uses the same attribution as `summary.rootError`. A failure in `startWith` or `result` omits `failedStep`, even if earlier steps succeeded. `errorType` is the simple class name of the raised error before the use case's `errors` mapper, or the exception class for an unexpected failure. If the mapper itself throws, the log still describes the original failure.
 
+An exception in a step, `startWith`, `result` or launched work is also logged at ERROR, with the step that threw it and the stack trace:
+
+```text
+UseCase crashed name=RegisterUser step=create-user
+java.sql.SQLException (message redacted)
+    at com.example.UserRepository.save(UserRepository.kt:31)
+```
+
+Its message is redacted unless you set `logExceptionMessages(true)`. A crash outside a step logs `step=none`. Raised errors and expired `thenLaunch` timeouts are not crashes.
+
 Keep names and step IDs stable and free of user data. Default logs omit input, state, event payloads, output and error messages.
 
 When the context has a `CORRELATION_ID`, the use case puts it in the SLF4J MDC under `correlationId` for the whole invocation, including its own log lines and any logging inside steps, and restores the previous MDC afterwards. Add `%X{correlationId}` to your log pattern to see it.
@@ -517,6 +527,7 @@ Options:
 | `outcomeStyle` | `OutcomeStyle.Plain`, `OutcomeStyle.AnsiColor` | `OutcomeStyle.Plain` |
 | `defaultSummaryFields` | `DefaultSummaryFields.Enabled`, `DefaultSummaryFields.Disabled` | `DefaultSummaryFields.Enabled` |
 | `onSummary` | `(UseCaseSummary) -> Unit` | none |
+| `logExceptionMessages` | Whether crash logs include exception messages, which can hold user data | `false` |
 | `launchTimeout` | A positive `Duration`, used by `thenLaunch` calls that pass no `timeout` | none |
 
 `DefaultSummaryFields.Disabled` omits duration, counts, `failedStep` and `errorType` from the default finish log. Explicit fields still apply. If you already supply `failedStep` or `errorType`, your value takes precedence and the key appears once.

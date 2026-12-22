@@ -385,6 +385,8 @@ internal class PipelineRun(
   val recorder: ExecutionRecorder,
   var context: WorkflowContext,
   val launchTimeout: Duration?,
+  /** Reports an exception in launched work, which the use case's outcome doesn't show. */
+  val onLaunchedCrash: (stepId: String, cause: Throwable) -> Unit,
 ) {
   val events = mutableListOf<Event>()
   val launched = mutableListOf<LaunchedJob>()
@@ -495,15 +497,19 @@ private class LaunchStep(
     val limit = timeout ?: run.launchTimeout
     val deferred = run.coroutineScope.async {
       if (limit == null) {
-        workflow.runStep(state, context, recorder)
+        workflow.runStep(state, context, recorder).reportingCrash(run)
       } else {
         val startTime = Instant.now()
-        withTimeoutOrNull(limit) { workflow.runStep(state, context, recorder) }
+        withTimeoutOrNull(limit) { workflow.runStep(state, context, recorder).reportingCrash(run) }
           ?: timedOut(startTime, limit, recorder)
       }
     }
     run.launched += LaunchedJob(workflow.id, deferred)
     return state
+  }
+
+  private fun <A> Either<Failure<Any?>, A>.reportingCrash(run: PipelineRun): Either<Failure<Any?>, A> = onLeft { failure ->
+    if (failure is Failure.Unexpected) run.onLaunchedCrash(workflow.id, failure.cause)
   }
 
   /** Records the timed-out run, which was cancelled before it could record itself. */
@@ -585,7 +591,9 @@ internal class UseCaseRunner<I, E, R, S, O>(
     var runState: PipelineRun? = null
 
     val outcome: Either<Failure<Any?>, O> = coroutineScope {
-      val pipelineRun = PipelineRun(this, recorder, context, config.launchTimeout).also { runState = it }
+      val pipelineRun = PipelineRun(this, recorder, context, config.launchTimeout) { stepId, cause ->
+        logUseCaseCrash(config, name, stepId, cause)
+      }.also { runState = it }
       either {
         val pipeline = definition.pipeline
         var state = runBoundary { pipeline.start(this, input) }
@@ -608,6 +616,9 @@ internal class UseCaseRunner<I, E, R, S, O>(
       run.snapshot(null)
     }
     val summary = buildSummary(name, outcome, summaryResult, recorder, context, mark.elapsedNow())
+    outcome.onLeft { failure ->
+      if (failure is Failure.Unexpected) logUseCaseCrash(config, name, summary.rootError?.workflowId, failure.cause)
+    }
 
     @Suppress("UNCHECKED_CAST")
     val failure = outcome as Either<Failure<E>, O>

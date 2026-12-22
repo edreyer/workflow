@@ -3,6 +3,7 @@
 package io.liquidsoftware.workflow
 
 import org.slf4j.LoggerFactory
+import java.util.IdentityHashMap
 import kotlin.time.Duration
 
 private val useCaseLogger = LoggerFactory.getLogger("io.liquidsoftware.workflow.UseCase")
@@ -26,18 +27,30 @@ public class UseCaseConfig private constructor(
   internal val defaultSummaryFields: DefaultSummaryFields,
   internal val summaryListeners: List<(UseCaseSummary) -> Unit>,
   internal val launchTimeout: Duration?,
+  internal val logExceptionMessages: Boolean,
 ) {
   internal fun copy(
     outcomeStyle: OutcomeStyle = this.outcomeStyle,
     defaultSummaryFields: DefaultSummaryFields = this.defaultSummaryFields,
     summaryListeners: List<(UseCaseSummary) -> Unit> = this.summaryListeners,
     launchTimeout: Duration? = this.launchTimeout,
-  ): UseCaseConfig = UseCaseConfig(outcomeStyle, defaultSummaryFields, summaryListeners, launchTimeout)
+    logExceptionMessages: Boolean = this.logExceptionMessages,
+  ): UseCaseConfig =
+    UseCaseConfig(outcomeStyle, defaultSummaryFields, summaryListeners, launchTimeout, logExceptionMessages)
 
   public companion object {
-    /** Plain outcomes, default summary fields enabled, no summary listeners, and no launch timeout. */
+    /**
+     * Plain outcomes, default summary fields enabled, no summary listeners, no launch timeout, and no exception
+     * messages in crash logs.
+     */
     public val Default: UseCaseConfig =
-      UseCaseConfig(OutcomeStyle.Plain, DefaultSummaryFields.Enabled, emptyList(), launchTimeout = null)
+      UseCaseConfig(
+        OutcomeStyle.Plain,
+        DefaultSummaryFields.Enabled,
+        emptyList(),
+        launchTimeout = null,
+        logExceptionMessages = false,
+      )
   }
 }
 
@@ -88,6 +101,14 @@ public class UseCaseConfigBuilder internal constructor(private var config: UseCa
   public fun launchTimeout(value: Duration) {
     require(value.isPositive()) { "launchTimeout must be positive" }
     config = config.copy(launchTimeout = value)
+  }
+
+  /**
+   * Whether the ERROR log of a crash includes exception messages. They can hold user data, so by default
+   * the log shows each exception's class and stack trace with its message redacted.
+   */
+  public fun logExceptionMessages(value: Boolean) {
+    config = config.copy(logExceptionMessages = value)
   }
 
   internal fun build(): UseCaseConfig = config
@@ -205,6 +226,30 @@ private fun UseCaseConfig.renderOutcome(succeeded: Boolean): String {
     OutcomeStyle.AnsiColor -> if (succeeded) "\u001B[32m$outcome\u001B[0m" else "\u001B[31m$outcome\u001B[0m"
   }
 }
+
+/** An exception is a bug or an outage, so it always reaches the log. Raised errors are the application's to report. */
+internal fun logUseCaseCrash(config: UseCaseConfig, useCaseName: String, stepId: String?, cause: Throwable) {
+  val shown = if (config.logExceptionMessages) cause else cause.withoutMessages()
+  useCaseLogger.error("UseCase crashed name={} step={}", useCaseName, stepId ?: "none", shown)
+}
+
+/** Stands in for an exception in logs, with the same stack trace, causes and suppressed exceptions. */
+private class RedactedException(original: Throwable) : RuntimeException("${original.javaClass.name} (message redacted)") {
+  init {
+    stackTrace = original.stackTrace
+  }
+
+  override fun fillInStackTrace(): Throwable = this
+  override fun toString(): String = message.orEmpty()
+}
+
+/** Exceptions can form a cycle, so each is copied once. */
+private fun Throwable.withoutMessages(seen: MutableMap<Throwable, Throwable> = IdentityHashMap()): Throwable =
+  seen[this] ?: RedactedException(this).also { copy ->
+    seen[this] = copy
+    cause?.let { val _ = copy.initCause(it.withoutMessages(seen)) }
+    suppressed.forEach { copy.addSuppressed(it.withoutMessages(seen)) }
+  }
 
 internal fun logUseCaseProjectionFailure(useCaseName: String, error: Throwable) {
   if (useCaseLogger.isDebugEnabled) {

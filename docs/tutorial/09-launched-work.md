@@ -44,7 +44,7 @@ Launched work is for side effects that the outcome doesn't depend on:
 - Its output is ignored. The pipeline keeps the state it had before `thenLaunch`.
 - The use case still waits for it before returning, even when a later step fails. Launched work runs inside the invocation; it is not fire-and-forget beyond it. Cancelling the caller cancels it too.
 
-On 0.12.1, a launched step that cancels its own job can still cancel the call. [The fix in 0.13.0](../migrations/0.13.0.md#cancellation-inside-launched-work) preserves the main outcome in that case too. Caller cancellation still propagates.
+On 0.12.1, a launched step that cancels its own job can still cancel the call. [The fix in 0.14.0](../migrations/0.14.0.md#cancellation-inside-launched-work) preserves the main outcome in that case too. Caller cancellation still propagates.
 
 ```kotlin
 placeOrder(Mailer(down = true), config)(order)

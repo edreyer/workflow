@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.13.0 - 2026-12-21
+## 0.14.0 - Unreleased
 
-The public API and ABI are unchanged. Review [the upgrade guide](docs/migrations/0.13.0.md) for changes to timeout handling, launched work, logging and compiler warnings.
+0.13.0 was never published, so its changes are part of this release. Review [the upgrade guide](docs/migrations/0.14.0.md) for changes to timeout handling, launched work, logging and compiler warnings.
 
+- Exceptions are now logged at ERROR with the step that threw and a stack trace, including exceptions in launched work. Before, they left no stack trace anywhere. Exception messages are redacted unless you set `logExceptionMessages(true)` in `useCaseConfig`.
 - Failed use cases now log `errorType` and, for step failures, `failedStep` in the default DEBUG finish log. Error messages remain redacted.
 - Fixed `UseCaseSummary.eventsCount` undercounting successful branches when a reusable `parallelJoin` failed in `then`, `thenIf` or `branch`. These counts now match an inline join.
 - Fixed `thenLaunch` losing the main outcome when a launched step cancelled itself. Child coroutines attached to that step now finish before Workflow collects its events and records the execution. Caller cancellation still propagates.
