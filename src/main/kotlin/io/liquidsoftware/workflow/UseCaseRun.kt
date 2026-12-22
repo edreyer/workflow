@@ -62,7 +62,7 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
             // fold. The body's failure leaves that scope as a value, because an exception would cancel the work.
             coroutineScope {
               launched = this
-              runCatching { body(this@fold, UseCaseScope(this@UseCaseRun)) }.onFailure { failure ->
+              runCatching { body(this@fold.visibleToSteps(), UseCaseScope(this@UseCaseRun)) }.onFailure { failure ->
                 stoppedBy = failure
                 // Once cancelled, this scope throws its own exception and drops what the body threw while cleaning up.
                 if (!isActive && failure !is CancellationException) logCrash(stepBehind(failure), failure)
@@ -122,7 +122,10 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
       thrown = ex
       when {
         !currentCoroutineContext().isActive -> outcome = Outcome.Cancelled
-        ex.isRaised() -> outcome = Outcome.Failed // Arrow doesn't tell which error it was. If nobody handles it, finish() can.
+        ex.isRaised() -> {
+          outcome = Outcome.Failed
+          failure = ex.raisedError()
+        }
         else -> {
           outcome = Outcome.Crashed
           failure = Failure.Unexpected(ex)
@@ -142,7 +145,7 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
     val work: suspend () -> Either<Any?, Any?> = {
       record(step, parent = null) {
         // The inner scope keeps a step that cancels its own job from ending the caller unreported.
-        coroutineScope { either { block(this).also { if (it is Either.Left<*>) raise(it.value) } } }
+        coroutineScope { either { block(visibleToSteps()).also { if (it is Either.Left<*>) raise(it.value) } } }
       }
     }
     return if (timeout == null) work() else withTimeoutOrNull(timeout) { work() }
@@ -245,7 +248,6 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
 
   private fun finish(outcome: Outcome, failure: Failure<Any?>?) {
     val ran = steps.snapshot()
-    ran.filter { it.failure == null && it.endedBy(stoppedBy) }.forEach { it.failure = failure }
     val summary = UseCaseSummary(
       useCaseName = name,
       outcome = outcome,

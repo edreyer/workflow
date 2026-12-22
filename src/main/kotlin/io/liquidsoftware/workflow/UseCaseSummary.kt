@@ -31,16 +31,14 @@ public class StepRun internal constructor(
   public val outcome: Outcome,
   public val startedAt: Instant,
   public val duration: Duration,
-  failure: Failure<Any?>?,
+  /**
+   * The raised error or the exception that ended the step, also when the use case went on after it. `null` for a
+   * [Failed][Outcome.Failed] step if one of Arrow's own handlers around the step received the error, such as
+   * `withError` or `either`, because Arrow shows it only to the handler.
+   */
+  public val failure: Failure<Any?>?,
   private val thrown: Throwable?,
 ) {
-  /**
-   * The raised error or the exception that ended the step. `null` for an error that a handler outside the step
-   * received, such as [recover], [retry] or `withError`, because Arrow shows it only to the handler.
-   */
-  public var failure: Failure<Any?>? = failure
-    internal set
-
   /** The class name of the raised error or the exception. */
   public val errorType: String? get() = failure?.typeName
 

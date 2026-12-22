@@ -124,8 +124,9 @@ In `io.liquidsoftware.workflow`:
   The block's receiver, `UseCaseScope`, has `step`, `undoOnFailure`, `parallel`,
   `launch`, `emit`, `logField` and `context`. The block's `Raise<E>` is a context
   parameter.
-- `Raise.kt`: Arrow's `recover` and `retry` for a `Raise` in the context. Drop them
-  when `arrow.core.raise.context` has its own.
+- `Raise.kt`: Arrow's `recover` and `retry` for a `Raise` in the context. Every
+  `Raise` that the library hands out is `visibleToSteps()`, which attaches the error
+  to Arrow's exception so that `StepRun.failure` can hold it.
 - `UseCaseRun.kt`: one invocation. It records steps, runs undos, waits for
   launched work, and turns the ending into an `Either`, a summary and logs.
 - `UseCaseConfig.kt`, `UseCaseSummary.kt`, `UseCaseContext.kt`, `Event.kt`,
