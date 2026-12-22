@@ -23,7 +23,7 @@ Changes to existing pipelines:
 - Fixed `UseCaseSummary.eventsCount` undercounting successful branches when a reusable `parallelJoin` failed in `then`, `thenIf` or `branch`. These counts now match an inline join.
 - Fixed `thenLaunch` losing the main outcome when a launched step cancelled itself. Child coroutines attached to that step now finish before Workflow collects its events and records the execution. Caller cancellation still propagates.
 - Fixed local `withTimeout` failures in `startWith` and `result`. Like named steps, these blocks now report `Failure.Unexpected` to the error mapper and produce a failure summary. Caller cancellation and enclosing deadlines still propagate.
-- The API is marked `@MustUseReturnValues`. With Kotlin 2.5 or later, ignoring a `Pipeline`, a step returned by a combinator such as `timeout` or `mapError`, the result of `withErrorMessages()`, or the `Either` a use case or step returns is a compiler warning.
+- The API is marked `@MustUseReturnValues`. With Kotlin 2.5 or later, ignoring a `Pipeline`, a step returned by a combinator such as `timeout` or `mapError`, the result of `withErrorMessages()`, the value of a `step` that has no `undo`, or the `Either` a use case or pipeline step returns is a compiler warning.
 - Built with Kotlin 2.5.0 and Arrow 2.3.0.1. Consumers need Kotlin 2.4 or later and Java 17 or later.
 - Fixed the Javadoc JAR so it contains the generated API documentation.
 

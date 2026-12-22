@@ -152,8 +152,8 @@ public abstract class io/liquidsoftware/workflow/UseCaseScope {
 	public static synthetic fun parallel$default (Lio/liquidsoftware/workflow/UseCaseScope;Ljava/lang/Iterable;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun parallel$default (Lio/liquidsoftware/workflow/UseCaseScope;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun parallel$default (Lio/liquidsoftware/workflow/UseCaseScope;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun step (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun step (Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun step$default (Lio/liquidsoftware/workflow/UseCaseScope;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
 public final class io/liquidsoftware/workflow/UseCaseSummary {

@@ -68,7 +68,9 @@ class Customers(private val known: Map<String, Customer>) {
 }
 ```
 
-In such functions, import `ensure`, `raise` and the others from `arrow.core.raise.context`. In a use case block, those and the ones from `arrow.core.raise` both work.
+If a function returns an `Either`, call `bind()` inside the step: `step("save-order") { orders.save(order).bind() }`. Without `bind()`, the error is just a value. The step counts as succeeded and the use case goes on.
+
+In functions that ask for a `Raise`, import `ensure`, `raise` and the others from `arrow.core.raise.context`. In a use case block, those and the ones from `arrow.core.raise` both work.
 
 Callers get a `Failure<OrderError>`: either `Raised`, with your error, or `Unexpected`, with an exception. Pass a function as `errors` to turn it into what your callers understand. The compiler checks that it covers every case.
 
@@ -98,7 +100,7 @@ To handle an error inside the use case, use Arrow's `recover`. Here, a coupon th
 val discount = recover({ step("apply-coupon") { catalog.discount(command.coupon.orEmpty(), price) } }) { _: OrderError -> 0L }
 ```
 
-`recover` leaves exceptions alone, so a bug never turns into a fallback.
+`recover` leaves exceptions alone, so a bug never turns into a fallback. To handle an exception, catch its own type, such as `IOException`. `catch (e: Exception)` and `runCatching` also catch the errors you raise and the caller's cancellation, because both travel as exceptions.
 
 When a use case raises no errors at all, the compiler can't tell what its error type is. Write `useCase<_, Nothing, _>("Name") { ... }`.
 

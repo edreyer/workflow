@@ -173,12 +173,16 @@ class UseCaseLogTest {
     suspend fun crashInCleanup(): Nothing = try { awaitCancellation() } finally { error("bug") }
     val run = useCase("PlaceOrder", config = useCaseConfig { onSummary { summaries += it } }) { where: String ->
       when (where) {
-        "sibling" -> parallel(
-          { step("reserve-stock") { crashInCleanup() } },
-          { step("charge-card") { delay(1); raise(Declined("tok-secret")) } },
-          policy = ParallelErrorPolicy.FailFast,
-        )
-        "parallel" -> parallel({ step("reserve-stock") { crashInCleanup() } }, { awaitCancellation() })
+        "sibling" -> {
+          val _ = parallel(
+            { step("reserve-stock") { crashInCleanup() } },
+            { step("charge-card") { delay(1); raise(Declined("tok-secret")) } },
+            policy = ParallelErrorPolicy.FailFast,
+          )
+        }
+        "parallel" -> {
+          val _ = parallel({ step("reserve-stock") { crashInCleanup() } }, { awaitCancellation() })
+        }
         "body" -> step("reserve-stock") { crashInCleanup() }
         "launch" -> launch("reserve-stock") { crashInCleanup() }
       }

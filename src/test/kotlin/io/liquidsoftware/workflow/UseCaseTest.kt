@@ -211,7 +211,7 @@ class UseCaseTest {
     val config = useCaseConfig { onSummary { look() }; onEvents { look() } }
     val run = useCase("PriceOrder", errors = { _: Failure<OrderError> -> look() }, config = config) { quantity: Int ->
       look()
-      step("price-items") { withContext(Dispatchers.Default) { look(); emit(object : Event {}); priceOf(quantity) } }
+      val _ = step("price-items") { withContext(Dispatchers.Default) { look(); emit(object : Event {}); priceOf(quantity) } }
       context[UseCaseContext.CORRELATION_ID]
     }
     val request = UseCaseContext.of(UseCaseContext.CORRELATION_ID to "req-1")

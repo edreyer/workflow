@@ -82,18 +82,25 @@ public sealed class UseCaseScope(private val run: UseCaseRun) {
 
   /**
    * Runs [block] and returns its value. Its name, duration and outcome are recorded, and a failure inside it is
-   * reported as this step's.
+   * reported as this step's. If the block gets an `Either`, call `bind()` on it there, or its error goes unnoticed.
    *
-   * If the use case later fails, crashes or is cancelled, [undo] runs with the value the step returned. Undos run in
-   * reverse order. One that throws is logged and does not stop the others. They run in this process only, so they do
-   * not survive a crash of the process, and a step that failed itself is not undone.
+   * @param name A stable name for logs and summaries. Do not include user or request data.
+   */
+  public suspend fun <A> step(name: String, block: suspend () -> A): A = run.record(name, block)
+
+  /**
+   * Runs [block] as a step that can be undone. If the use case later fails, crashes or is cancelled, [undo] runs with
+   * the value the step returned.
+   *
+   * Undos run in reverse order. One that throws is logged and does not stop the others. They run in this process only,
+   * so they do not survive a crash of the process, and a step that failed itself is not undone.
    *
    * @param name A stable name for logs and summaries. Do not include user or request data.
    */
   @IgnorableReturnValue
-  public suspend fun <A> step(name: String, undo: (suspend (value: A) -> Unit)? = null, block: suspend () -> A): A {
+  public suspend fun <A> step(name: String, undo: suspend (value: A) -> Unit, block: suspend () -> A): A {
     val value = run.record(name, block)
-    if (undo != null) run.undoLater(name) { undo(value) }
+    run.undoLater(name) { undo(value) }
     return value
   }
 

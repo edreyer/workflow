@@ -82,7 +82,7 @@ publishing {
       artifact(tasks.named("javadocJar"))
       pom {
         name.set("workflow")
-        description.set("A Kotlin workflow DSL for composing use cases.")
+        description.set("Write each use case of an application as one Kotlin function with named steps, typed errors and undo.")
         url.set("https://github.com/edreyer/workflow")
         licenses {
           license {
