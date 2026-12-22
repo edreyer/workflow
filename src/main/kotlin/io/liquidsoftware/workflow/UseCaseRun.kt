@@ -202,9 +202,9 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
   suspend fun <A> undoOnFailure(block: suspend () -> A): A {
     val attempt = Attempt(this, outer = currentAttempt())
     try {
-      return withElement(attempt, block).also { if (it is Either.Left<*>) undoAll { undo -> undo.isPartOf(attempt) } }
+      return withElement(attempt, block).also { if (it is Either.Left<*>) undoAll(attempt) }
     } catch (failure: Throwable) {
-      undoAll { it.isPartOf(attempt) }
+      undoAll(attempt)
       throw failure
     }
   }
@@ -231,8 +231,8 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
   private fun List<StepRun>.lastCancelled(): String? =
     lastOrNull { it.outcome == Outcome.Cancelled && !it.name.startsWith(UNDO) }?.name
 
-  private suspend fun undoAll(which: (Undo) -> Boolean = { true }) = withContext(NonCancellable) {
-    undos.take(which).asReversed().forEach { it.run() }
+  private suspend fun undoAll(attempt: Attempt? = null) = withContext(NonCancellable) {
+    undos.take { attempt == null || it.isPartOf(attempt) }.asReversed().forEach { it.run() }
   }
 
   private fun finish(outcome: Outcome, failure: Failure<Any?>?) {
