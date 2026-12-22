@@ -37,6 +37,9 @@ import kotlin.time.TimeSource
 
 private val log = LoggerFactory.getLogger("io.liquidsoftware.workflow.UseCase")
 
+/** Starts the name of the step that an undo is recorded as. */
+private const val UNDO = "undo "
+
 /** Everything one invocation of a use case collects, and the code that ends it. */
 internal class UseCaseRun(private val name: String, val config: UseCaseConfig, val context: UseCaseContext) {
   val events = SharedList<Event>()
@@ -185,14 +188,14 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
   suspend fun undoLater(step: String, undo: suspend (Raise<Any?>) -> Any?) {
     place().undos.add {
       try {
-        when (val result = recordApart("undo $step", config.undoTimeout, undo)) {
+        when (val result = recordApart(UNDO + step, config.undoTimeout, undo)) {
           null -> log.error("UseCase undo timed out name={} step={}", name, step)
           is Either.Left ->
             log.error("UseCase undo raised an error name={} step={} errorType={}", name, step, Failure.Raised(result.value).typeName)
           is Either.Right -> Unit
         }
       } catch (failure: Throwable) {
-        logCrash("undo $step", failure)
+        logCrash(UNDO + step, failure)
       }
     }
   }
@@ -228,6 +231,10 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
   // A step inside another one ends first and keeps the blame.
   private fun stepBehind(failure: Throwable?): String? = steps.snapshot().firstOrNull { it.endedBy(failure) }?.name
 
+  // Parallel and launched steps are cancelled one by one, without an exception that reaches the body.
+  private fun List<StepRun>.lastCancelled(): String? =
+    lastOrNull { it.outcome == Outcome.Cancelled && !it.name.startsWith(UNDO) }?.name
+
   private suspend fun undoAll(undos: SharedList<suspend () -> Unit>) = withContext(NonCancellable) {
     undos.drain().asReversed().forEach { undo -> undo() }
   }
@@ -240,8 +247,7 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
       outcome = outcome,
       duration = started.elapsedNow(),
       steps = ran,
-      // Parallel and launched steps are cancelled one by one, without an exception that reaches the body.
-      stoppedAt = stepBehind(stoppedBy) ?: if (outcome == Outcome.Cancelled) ran.lastOrNull { it.outcome == outcome }?.name else null,
+      stoppedAt = stepBehind(stoppedBy) ?: if (outcome == Outcome.Cancelled) ran.lastCancelled() else null,
       failure = failure,
       eventsCount = events.snapshot().size,
       launchedFailures = launchedFailures.snapshot(),
