@@ -1,88 +1,45 @@
 # Spring Boot
 
-> Not compiled: this recipe is checked by reading, not by the build. It targets Spring
-> Boot 3 or 4 (Spring Framework 6 or 7) with Spring MVC or WebFlux, Jackson, and
-> `kotlinx-coroutines-reactor` on the classpath for `suspend` controller methods.
+> Not compiled. Written for Spring Boot 3 and 4. Spring MVC needs `kotlinx-coroutines-reactor` on the classpath to call `suspend` methods.
 
-The library has no Spring integration and needs none. A use case is a value, so it is a
-bean like any other, and a `suspend` controller method calls it.
-
-## Use cases as beans
-
-Declare the shared `UseCaseConfig` once, and each use case from its dependencies:
+A use case is a value, so it can be a bean like any other.
 
 ```kotlin
 @Configuration
-class UseCaseBeans {
+class UseCases {
   @Bean
-  fun useCaseConfig(registry: MeterRegistry): UseCaseConfig = appConfig(registry) // see the Micrometer recipe
+  fun useCaseConfig(registry: MeterRegistry, publisher: ApplicationEventPublisher): UseCaseConfig = useCaseConfig {
+    onSummary(UseCaseMetrics(registry)::record)
+    onEvents { events -> events.forEach(publisher::publishEvent) }
+  }
 
   @Bean
-  fun placeOrderUseCase(orders: OrderRepository, payments: PaymentGateway, config: UseCaseConfig): UseCase<PlaceOrder, ApiError, OrderDto> =
-    placeOrder(Services(orders, payments), config)
+  fun placeOrderUseCase(orders: Orders, payments: Payments, config: UseCaseConfig): UseCase<PlaceOrder, ApiError, OrderDto> =
+    placeOrder(orders, payments, config)
 }
 ```
 
-Spring matches generic types when it injects, so a constructor parameter of type
-`UseCase<PlaceOrder, ApiError, OrderDto>` finds this bean and no other. If you prefer
-component scanning, or want a name to put in a stack trace, delegate a class to the
-built use case:
-
-```kotlin
-@Component
-class PlaceOrderUseCase(services: Services, config: UseCaseConfig) :
-  UseCase<PlaceOrder, ApiError, OrderDto> by placeOrder(services, config)
-```
-
-## The controller
+`UseCaseMetrics` is in the [metrics recipe](micrometer.md). Spring looks at the type arguments when it injects, so a constructor parameter of type `UseCase<PlaceOrder, ApiError, OrderDto>` gets this bean.
 
 ```kotlin
 @RestController
 class OrderController(private val placeOrder: UseCase<PlaceOrder, ApiError, OrderDto>) {
-
   @PostMapping("/orders")
   suspend fun post(
     @RequestBody request: PlaceOrderRequest,
-    @RequestHeader("X-Request-Id", required = false) requestId: String?,
+    @RequestHeader("X-Request-Id") requestId: String,
   ): ResponseEntity<Any> =
-    placeOrder(request.toCommand(), workflowContext(requestId)).fold(
-      ifLeft = { error -> problem(error) },
-      ifRight = { dto -> ResponseEntity.status(HttpStatus.CREATED).body(dto) },
+    placeOrder(request.toCommand(), UseCaseContext.of(UseCaseContext.CORRELATION_ID to requestId)).fold(
+      ifLeft = { error -> ResponseEntity.of(ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(error.status), error.code)).build() },
+      ifRight = { order -> ResponseEntity.status(HttpStatus.CREATED).body(order) },
     )
-}
-
-fun workflowContext(requestId: String?): WorkflowContext =
-  requestId?.let { WorkflowContext.of(WorkflowContext.CORRELATION_ID to it) } ?: WorkflowContext()
-
-fun problem(error: ApiError): ResponseEntity<Any> {
-  val status = HttpStatusCode.valueOf(error.status)
-  val body = ProblemDetail.forStatusAndDetail(status, error.code)
-  return ResponseEntity.status(status).body(body)
 }
 ```
 
-`ApiError` is the application's error type from the
-[tutorial](../tutorial/02-typed-errors.md), `data class ApiError(val status: Int, val code: String)`,
-produced by the use case's exhaustive `errors` mapper. Spring renders a `ProblemDetail`
-body as `application/problem+json`.
+`ApiError` is what the use case's [`errors` function](../guide.md#tell-callers-how-it-can-fail) returns. Keep a `@ControllerAdvice` for what a use case can't see, such as a request body that doesn't parse.
 
-Map the error in the controller rather than throwing it to a `@ControllerAdvice`. The
-`Either` already says every way the call can fail; an exception would hide that again.
-Keep a `@ControllerAdvice` for what the use case can't see, such as a request body that
-doesn't parse.
+Things to know:
 
-Without `kotlinx-coroutines-reactor`, Spring MVC can't call `suspend` methods. Add it, or
-use a blocking method with `runBlocking`, as in [Blocking and Java callers](blocking-callers.md).
-
-## Things to know
-
-- **Blocking calls.** JDBC repositories and most SDK clients block. Wrap those calls in
-  `withContext(Dispatchers.IO) { }`, in the step or in the service it calls, so they
-  don't hold a thread that other coroutines need.
-- **Transactions.** `@Transactional` on a `suspend` function only works with a reactive
-  transaction manager. Keep a transaction inside one step; see [Transactions](transactions.md).
-- **Domain events.** To hand events to `ApplicationEventPublisher`, wrap it in the
-  `EventBus` from [Publishing domain events](domain-events.md).
-- **Testing the controller** doesn't need the real use case. In a `@WebMvcTest`, provide a
-  `@Bean` of type `UseCase<PlaceOrder, ApiError, OrderDto>` from a `@TestConfiguration`:
-  `UseCase { _, _ -> Either.Left(ApiError(409, "duplicate")) }`.
+- **Transactions.** `@Transactional` on a `suspend` function doesn't work with JDBC. Put [the transaction in one step](transactions.md).
+- **Blocking code.** Wrap JDBC and other blocking calls in `withContext(Dispatchers.IO) { }`, inside the step.
+- **Testing.** In a `@WebMvcTest`, provide a bean with a lambda: `UseCase<PlaceOrder, ApiError, OrderDto> { _, _ -> Either.Left(ApiError(409, "out-of-stock")) }`.

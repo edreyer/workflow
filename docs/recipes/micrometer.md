@@ -1,51 +1,35 @@
-# Micrometer metrics
+# Metrics
 
-> Compiled: the code lives in
-> [`MicrometerRecipeTest.kt`](../../src/test/kotlin/io/liquidsoftware/workflow/recipes/MicrometerRecipeTest.kt)
-> and runs with the build, against Micrometer 1.17.
-
-A `UseCaseSummary` describes a pipeline's success or failure, duration and executed
-steps. Cancellation before an outcome skips the summary, so count incoming
-requests separately if you need that total. Register one listener on the application’s
-`UseCaseConfig` to collect metrics for every use case that shares it.
-
-## The listener
+One listener times every use case and every step with [Micrometer](https://micrometer.io).
 
 ```kotlin
 class UseCaseMetrics(private val registry: MeterRegistry) {
   fun record(summary: UseCaseSummary) {
     Timer.builder("usecase")
       .tag("usecase", summary.useCaseName)
-      .tag("outcome", if (summary.succeeded) "success" else "failure")
-      .tag("error", summary.rootError?.type ?: "none")
-      .tag("step", summary.rootError?.workflowId ?: "none")
+      .tag("outcome", summary.outcome.name)
+      .tag("error", summary.errorType ?: "none")
+      .tag("step", summary.stoppedAt ?: "none")
       .register(registry)
       .record(summary.duration.toJavaDuration())
 
-    summary.executions.forEach { execution ->
+    summary.steps.forEach { step ->
       Timer.builder("usecase.step")
         .tag("usecase", summary.useCaseName)
-        .tag("step", execution.workflowId)
-        .tag("outcome", if (execution.succeeded) "success" else "failure")
+        .tag("step", step.name)
+        .tag("outcome", step.outcome.name)
         .register(registry)
-        .record(execution.duration.toJavaDuration())
+        .record(step.duration.toJavaDuration())
     }
 
-    if (summary.launchedFailures.isNotEmpty()) {
-      registry.counter("usecase.launched.failures", "usecase", summary.useCaseName)
-        .increment(summary.launchedFailures.size.toDouble())
+    summary.launchedFailures.forEach { step ->
+      registry.counter("usecase.launched.failures", "usecase", summary.useCaseName, "step", step).increment()
     }
   }
 }
 ```
 
-That gives you, per use case, a latency timer split by outcome, the failure rate by
-error type and failing step, per-step latency, and a counter for background work that
-failed without failing the request.
-
-## Wiring it in
-
-Build the config once at startup and pass it to every use case:
+Add it to the config that your use cases share:
 
 ```kotlin
 fun appConfig(registry: MeterRegistry): UseCaseConfig = useCaseConfig {
@@ -53,20 +37,12 @@ fun appConfig(registry: MeterRegistry): UseCaseConfig = useCaseConfig {
 }
 ```
 
-In Spring Boot, take the `MeterRegistry` bean; in Ktor, the registry you installed
-`MicrometerMetrics` with. See the [Spring](spring.md) and [Ktor](ktor.md) recipes.
+You can now see how long each use case takes, how often it fails, with which error and at which step.
 
-## Things to know
+Things to know:
 
-- **Tag cardinality stays bounded** as long as use case names and step ids are constants,
-  which the library already asks for. `rootError.type` is the raised error's class name,
-  so a sealed error hierarchy gives a fixed set of values; it never holds the error's
-  data. `rootError.workflowId` is `null` when `startWith` or `result` failed, hence
-  `"none"`.
-- **Listeners run on the caller's coroutine** before the use case returns.
-  Keep them fast and non-blocking; Micrometer's meters are. A listener that throws an
-  exception is logged as a warning and ignored, so it can't fail the use case.
-- **Retries are recorded once.** A step wrapped in `retry` appears in `executions` once,
-  and its duration covers every attempt and the waits between them.
-- **Prefer this to timing around the call.** A timer around `useCase(command)` can't tell
-  you which step was slow or failed.
+- **The number of tag values stays small** as long as the names of use cases and steps are constants. `errorType` is a class name and never holds data.
+- **Listeners run before the caller gets its result.** Micrometer is fast enough for that. Hand slow work to something else.
+- **`Cancelled` is not a failure.** It counts callers that gave up, so leave it out of your error rate.
+
+The code is tested in [MicrometerRecipeTest](../../src/test/kotlin/io/liquidsoftware/workflow/docs/MicrometerRecipeTest.kt) with Micrometer 1.17.

@@ -91,8 +91,8 @@ within the conventions of the repository being changed.
 ## This Repository
 
 `workflow` is a single-module Kotlin library, published as
-`io.liquidsoftware:workflow`. It provides a DSL for composing application use
-cases from small, typed, testable steps. Sources live in
+`io.liquidsoftware:workflow`. It lets an application write each use case as one
+function of ordinary Kotlin with named steps. Sources live in
 `src/main/kotlin/io/liquidsoftware/workflow/`, and tests live in
 `src/test/kotlin/io/liquidsoftware/workflow/`.
 
@@ -117,54 +117,51 @@ Tests use `kotlin("test")` on JUnit 5 with `kotlinx-coroutines-test`
 
 ### Architecture
 
-- `Workflow.kt`: `Workflow<I, O, E>`, a final class the library builds from an
-  id and a step lambda. Users never implement it: steps are functions, wired in
-  with `workflow(id) { }`, `guard(id) { }`, or inline `Pipeline.then(id) { }`,
-  and `mapError` adapts a step's error type. The lambda's scope,
-  `WorkflowStepScope<E>`, is an Arrow `Raise<E>` with `emit` and a read-only
-  `context`. Also defines `@WorkflowDsl`, step execution
-  (`runStep`), and the `ExecutionRecorder` that collects executions and
-  attributes failures to steps.
-- `UseCase.kt`: `useCase { startWith { } ... .result { } }`. `Pipeline<I, E, S>`
-  is an immutable typed chain (`then`, `thenIf`, `parallel`, `parallelJoin`,
-  `thenLaunch`, `awaitLaunched`), so a step that does not accept the current
-  state does not compile. Also holds the runner that executes a pipeline,
-  drains launched work, maps errors, and emits the summary.
-- `ParallelJoin.kt`: top-level `parallelJoin` for 2 to 8 branches,
-  `ParallelErrorPolicy` (`WaitAll`, `FailFast`), and `runBranches`.
-- `WorkflowDomain.kt`: `Event`, identity-based `Key<T>`, the immutable
-  `WorkflowContext`, `WorkflowResult`, `WorkflowExecution`, and the sealed
-  `Failure<E>` (`Raised`, `Unexpected`).
-- `UseCaseLogging.kt` and `UseCaseTelemetry.kt`: debug start and finish logs
-  that carry only safe metadata unless fields are added explicitly,
-  `UseCaseConfig` built with `useCaseConfig { }` and passed to `useCase`, and `UseCaseSummary` for `onSummary`
-  listeners. Error messages are redacted unless `withErrorMessages()` is
-  called.
+In `io.liquidsoftware.workflow`:
 
-Error types belong to the application and need no library supertype. A
-pipeline has one error type `E`; its steps raise `E`, a subtype, or `Nothing`.
-Internally everything runs under `Raise<Failure<Any?>>`: raised errors are
-wrapped once in `Failure.Raised`, and exceptions become `Failure.Unexpected`.
-The `errors` mapper receives the `Failure<E>`, so it can be exhaustive. The
-context is read-only; parallel branches and launched work merge back only their
-events.
+- `UseCase.kt`: the whole API for writing a use case. `useCase(name) { input -> }`
+  takes a block of ordinary Kotlin and returns a `UseCase<I, E, O>`.
+  `UseCaseScope` has `step`, `parallel`, `launch`, `emit`, `logField` and
+  `context`. The block's receiver, `UseCaseBody<E>`, is that plus an Arrow
+  `Raise<E>`.
+- `UseCaseRun.kt`: one invocation. It records steps, runs undos, waits for
+  launched work, and turns the ending into an `Either`, a summary and logs.
+- `UseCaseConfig.kt`, `UseCaseSummary.kt`, `UseCaseContext.kt`, `Event.kt`,
+  `Failure.kt`: the types their names say. `CrashLog.kt` logs exceptions with
+  their messages redacted.
 
-Run `./scripts/check-quickstart.sh` to check the README's example and output
-against the published dependency. `OrderProcessingExampleTest.kt` and
-`RegistrationExampleTest.kt` cover the examples in `docs/guide.md`. The chapter
-files in `src/test/kotlin/io/liquidsoftware/workflow/tutorial/` cover the tutorial.
-Update the examples and their matching snippets when the public DSL changes.
+Rules that are easy to break:
 
-The compiled recipes in
-`docs/recipes/` keep their code in `src/test/kotlin/io/liquidsoftware/workflow/recipes/`, and
-`RecipeSnippetsTest` fails if a snippet on their page no longer matches it. The other recipes
-are not compiled, so check them by hand.
+- `step`, `parallel` and `launch` take plain `suspend () -> A` blocks without a
+  receiver, and `UseCaseScope` has no error type. That way an error goes to the
+  nearest `Raise`, and Arrow's `recover`, `retry`, `withError` and `either` work in
+  and around steps. A reusable step takes `context(_: Raise<E>)` and extends
+  `UseCaseScope`, never `UseCaseBody<E>`, whose errors would skip those.
+- Every exception that the use case's own code doesn't handle reaches the ERROR
+  log exactly once, also when the result doesn't show it: launched work, undos,
+  listeners, and parallel blocks behind the first failure. Raised errors, and
+  exceptions that the code catches or retries, are the application's to report.
+- Logs and `toString` never hold user data that the application didn't add.
+- A use case that succeeded is never undone, and one that didn't always is.
+
+Error types belong to the application and need no library supertype.
+
+`io.liquidsoftware.workflow.pipeline` holds the deprecated pipeline DSL
+(`startWith`, `then`, `result`, `workflow`) with its own config and summary. Fix
+bugs there, but add nothing. The release after 0.14 deletes it.
+
+Documentation is `Readme.md`, `docs/guide.md`, `docs/recipes/` and an upgrade guide
+per release in `docs/migrations/`. Say each thing once, and prefer a sentence in the
+guide to a new page. `DocSnippetsTest` fails if a Kotlin example isn't in a test under
+`src/test/kotlin/io/liquidsoftware/workflow/docs/`. Recipes marked "Not compiled" are
+exempt, so check those by hand. `./scripts/check-quickstart.sh` runs the README's
+"Try it" project against this checkout.
 
 ### Conventions
 
 - A public API change needs `updateKotlinAbi` and the regenerated
   `api/workflow.api` in the same change.
-- Keep `Readme.md`, `docs/guide.md`, `docs/reference.md`, `docs/tutorial/`, and `docs/recipes/` in sync with the public DSL.
+- Update the README, guide and recipes in the same change as the public API.
 - Record user-visible changes in `CHANGELOG.md`. A breaking change also needs
   before and after examples in a migration guide under `docs/migrations/`.
 - Codex reviews each pull request when it is opened or marked ready. Address

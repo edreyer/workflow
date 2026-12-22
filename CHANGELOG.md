@@ -2,26 +2,40 @@
 
 ## 0.14.0 - Unreleased
 
-0.13.0 was never published, so its changes are part of this release. Review [the upgrade guide](docs/migrations/0.14.0.md) for changes to timeout handling, launched work, logging and compiler warnings.
+Breaking: imports change. [The upgrade guide](docs/migrations/0.14.0.md) has a command for that, and shows how to convert a use case. 0.13.0 was never published, so its changes are part of this release.
+
+A simpler way to write use cases:
+
+- `useCase("PlaceOrder") { command -> ... }` now takes a block of ordinary Kotlin. `step("charge-card") { }` names a part of it for logs and summaries and returns its value, so use cases need no state classes, step objects or combinators. Reusable steps are extension functions on `UseCaseScope`. Arrow's `recover`, `retry`, `withError` and `either` work in and around steps.
+- `parallel` runs two or three blocks, or one block for each item of a list, at the same time.
+- `step(name, undo = { })` undoes finished steps in reverse order when the use case later fails, crashes or is cancelled.
+- `launch(name, timeout) { }` starts work that the outcome doesn't depend on.
+- `UseCaseSummary` tells `Succeeded`, `Failed`, `Crashed` and `Cancelled` apart, and listeners now hear about cancelled runs. `failure` holds the raised error or the exception.
+- `useCaseConfig { onEvents { } }` delivers the emitted events once a use case succeeds.
+- `WorkflowContext` is renamed to `UseCaseContext`. The old name is deprecated.
+- The pipeline DSL (`startWith`, `then`, `result`, `workflow` and the rest) moved to `io.liquidsoftware.workflow.pipeline` and is deprecated. The next release removes it.
+- Removed `WorkflowContext.LAUNCHED_FAILURES`, deprecated since 0.11.
+
+Changes to existing pipelines:
 
 - Exceptions are now logged at ERROR with the step that threw and a stack trace, including exceptions in launched work. Before, they left no stack trace anywhere. Exception messages are redacted unless you set `logExceptionMessages(true)` in `useCaseConfig`.
 - Failed use cases now log `errorType` and, for step failures, `failedStep` in the default DEBUG finish log. Error messages remain redacted.
 - Fixed `UseCaseSummary.eventsCount` undercounting successful branches when a reusable `parallelJoin` failed in `then`, `thenIf` or `branch`. These counts now match an inline join.
 - Fixed `thenLaunch` losing the main outcome when a launched step cancelled itself. Child coroutines attached to that step now finish before Workflow collects its events and records the execution. Caller cancellation still propagates.
 - Fixed local `withTimeout` failures in `startWith` and `result`. Like named steps, these blocks now report `Failure.Unexpected` to the error mapper and produce a failure summary. Caller cancellation and enclosing deadlines still propagate.
-- The API is marked `@MustUseReturnValues`. With Kotlin 2.5 or later, ignoring a `Pipeline`, a step returned by a combinator such as `timeout` or `mapError`, the result of `withErrorMessages()`, or the `Either` a use case or step returns is a compiler warning.
+- The API is marked `@MustUseReturnValues`. With Kotlin 2.5 or later, ignoring a `Pipeline`, a step returned by a combinator such as `timeout` or `mapError`, the result of `withErrorMessages()`, the value of a `step` that has no `undo`, or the `Either` a use case or pipeline step returns is a compiler warning.
 - Built with Kotlin 2.5.0 and Arrow 2.3.0.1. Consumers need Kotlin 2.4 or later and Java 17 or later.
-- Fixed the Javadoc JAR so it contains the generated API documentation. The tutorial tests now compile on Kotlin 2.4 without experimental compiler flags.
-- Added [recipes](docs/recipes/README.md) for Ktor, Spring Boot, Micrometer metrics, publishing domain events, transactions, blocking and Java callers, and validating input with impossible. The Micrometer, domain events and Java callers recipes are tests under `src/test/kotlin/io/liquidsoftware/workflow/recipes/`, and `RecipeSnippetsTest` keeps their pages in step with that code.
-- Updated the checkout tutorials to save before sending confirmation and show when to reconcile or safely retry a payment after a lost reply.
-- Added a [runnable README quickstart](Readme.md#quick-example) showing a successful quote and a typed rejection, plus a [guide to choosing between `UseCase`, `Workflow` and `Pipeline`](Readme.md#what-should-i-extract). The [full guide](docs/guide.md) includes the self-contained registration example and Kotlin type inference.
-- Added [setup instructions for running the tutorial outside the repository](docs/tutorial/README.md#run-in-your-own-project) and clarified release differences and transactional outbox writes. The checkout example now rejects nonpositive quantities before charging.
+- Fixed the Javadoc JAR so it contains the generated API documentation.
+
+Documentation:
+
+- A new [README](Readme.md), one [guide](docs/guide.md) and six [recipes](docs/recipes/README.md) replace the tutorial, the reference and the design pages. For the pipeline DSL, see [the 0.12.1 documentation](https://github.com/edreyer/workflow/tree/v0.12.1/docs).
 
 ## 0.12.1 - 2026-10-21
 
 Bug fixes. No API changes. See [Upgrading to v0.12.1](docs/migrations/0.12.1.md).
 
-- Added a [tutorial](docs/tutorial/README.md) in 14 chapters that builds one use case from a single step to retries, parallel work and metrics. Every example is a test under `src/test/kotlin/io/liquidsoftware/workflow/tutorial/`.
+- Added a [tutorial](https://github.com/edreyer/workflow/blob/v0.12.1/docs/tutorial/README.md) in 14 chapters that builds one use case from a single step to retries, parallel work and metrics. Every example is a test under `src/test/kotlin/io/liquidsoftware/workflow/tutorial/`.
 - Fixed `retry` and the top-level `parallelJoin` raising errors past an enclosing `mapError`. `step.retry(schedule).mapError { ... }` and `parallelJoin(a, b) { ... }.mapError { ... }` returned the unmapped error, which made an exhaustive `errors` mapper fail with a `ClassCastException`.
 - Fixed failure attribution when `mapError` or `recover` wraps a top-level `parallelJoin`: `UseCaseSummary.rootError.workflowId` named the join instead of the branch that failed.
 - Added a test that stacks every step combinator on every other, up to three deep, and runs the result under every pipeline method.

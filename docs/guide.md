@@ -1,330 +1,300 @@
-# Workflow in practice
+# Guide
 
-Start with the [runnable quick example](../Readme.md#quick-example) for a first look. This guide shows how to wire services into an application use case, translate domain errors and observe the result. For a chapter-by-chapter walkthrough, follow the [checkout tutorial](tutorial/README.md).
+This page covers everything the library does. Read the first two sections, then look up the rest when you need it. The examples are parts of [one test file](../src/test/kotlin/io/liquidsoftware/workflow/docs/GuideTest.kt), which has the domain classes and the imports.
 
-## Version note
+1. [Write a use case](#write-a-use-case)
+2. [Tell callers how it can fail](#tell-callers-how-it-can-fail)
+3. [Choose, loop, finish early and share steps](#choose-loop-finish-early-and-share-steps)
+4. [Do things at the same time](#do-things-at-the-same-time)
+5. [Limit, retry and undo](#limit-retry-and-undo)
+6. [Publish events](#publish-events)
+7. [See what happened in production](#see-what-happened-in-production)
+8. [Test](#test)
 
-This guide covers 0.14.0, which is not released yet. If you're upgrading from 0.12.1, see the [release notes](../CHANGELOG.md#0140---unreleased) and [migration guide](migrations/0.14.0.md) for changes to [failure logs](#observability-and-data-safety), local timeouts, launched work and event counts.
+To set up a project, follow the [README](../Readme.md#try-it). Some examples also use `kotlinx-coroutines-core`.
 
-## Register a user
+## Write a use case
 
-After [installation](../Readme.md#installation), copy this block into `src/main/kotlin/Registration.kt` and run `gradle compileKotlin`. Your application supplies the repository. The [example test](../src/test/kotlin/io/liquidsoftware/workflow/RegistrationExampleTest.kt) uses an in-memory implementation.
-
-```kotlin
-import arrow.core.Either
-import arrow.core.raise.ensure
-import io.liquidsoftware.workflow.BaseEvent
-import io.liquidsoftware.workflow.Failure
-import io.liquidsoftware.workflow.UseCase
-import io.liquidsoftware.workflow.useCase
-import io.liquidsoftware.workflow.workflow
-import java.util.UUID
-
-data class RegisterUser(val email: String, val password: String)
-data class RegistrationDraft(val email: String, val password: String)
-data class RegisteredUser(val id: UUID, val email: String)
-data class UserDto(val id: UUID, val email: String)
-data class UserRegistered(val userId: UUID) : BaseEvent()
-
-sealed interface RegistrationError {
-  data object EmailRequired : RegistrationError
-  data object EmailTaken : RegistrationError
-}
-
-data class ApiError(val status: Int, val code: String)
-
-interface UserRepository {
-  fun exists(email: String): Boolean
-  fun create(email: String, password: String): RegisteredUser
-}
-
-fun createUser(users: UserRepository) =
-  workflow<RegistrationDraft, RegisteredUser, RegistrationError>("create-user") { draft ->
-    ensure(!users.exists(draft.email)) { RegistrationError.EmailTaken }
-    val user = users.create(draft.email, draft.password)
-    emit(UserRegistered(user.id))
-    RegisteredUser(user.id, user.email)
-  }
-
-fun registerUser(users: UserRepository): UseCase<RegisterUser, ApiError, UserDto> =
-  useCase(
-    name = "RegisterUser",
-    errors = { failure: Failure<RegistrationError> ->
-      when (failure) {
-        is Failure.Raised -> when (failure.error) {
-          RegistrationError.EmailRequired -> ApiError(400, "invalid")
-          RegistrationError.EmailTaken -> ApiError(409, "email-taken")
-        }
-        is Failure.Unexpected -> ApiError(500, "internal")
-      }
-    },
-  ) {
-    startWith { command ->
-      ensure(command.email.isNotBlank()) { RegistrationError.EmailRequired }
-      RegistrationDraft(command.email, command.password)
-    }
-      .then(createUser(users))
-      .result { user -> UserDto(user.id, user.email) }
-  }
-
-suspend fun handle(users: UserRepository): Either<ApiError, UserDto> =
-  registerUser(users)(RegisterUser("person@example.com", "password"))
-```
-
-Two requests can both pass `exists` before either creates a user. In production, enforce uniqueness in storage and return a typed conflict from the insert so the step can raise `RegistrationError.EmailTaken`.
-
-The important part is the shape:
-
-1. `startWith` converts public input into the first state.
-2. `.then(...)` runs a focused workflow step. It only compiles if the step accepts the current state.
-3. `.result { }` projects the typed final state into public output.
-4. `errors` maps every failure to the error type your callers expect. Because `RegistrationError` is sealed, the `when` has no `else`, and adding an error case is a compile error until it is mapped.
-
-## Extract a step or a sequence
-
-The [type comparison](../Readme.md#what-should-i-extract) shows when to use each abstraction. In the example above, `registerUser(users)` explicitly returns `UseCase<RegisterUser, ApiError, UserDto>`. Kotlin infers `Workflow<RegistrationDraft, RegisteredUser, RegistrationError>` for `createUser(users)` from the type arguments on `workflow`. You can often omit the result type on a private step or sequence the same way.
-
-Use `mapError` to adapt a step's error to the flow. The use case's optional `errors` mapper converts `Failure<FlowError>` to `PublicError`. Without it, the caller receives `Failure<FlowError>` on failure.
-
-When sharing a sequence, keep `startWith` and `result` on each use case. The shared steps keep their own IDs in each request's summary.
-
-## Defining Workflow Steps
-
-Steps are functions. Write your business logic as ordinary Kotlin, and let the pipeline name each step where it wires it in:
+`useCase` takes a name and a block. The block gets the input, and its last line is the output.
 
 ```kotlin
-class Payments(private val gateway: PaymentGateway) {
-  context(_: Raise<OrderError>)
-  suspend fun capture(order: PricedOrder): PaidOrder {
-    val receipt = gateway.capture(order.total) ?: raise(OrderError.PaymentDeclined("card declined"))
-    return PaidOrder(order, receipt)
-  }
-}
-
-startWith { command -> OrderDraft(command.orderId, command.items) }
-  .then("validate-order") { draft -> validator.validate(draft) }
-  .guard("authorize") { order -> ensure(order.customer.canOrder) { OrderError.NotAllowed } }
-  .then("capture-payment") { order ->
-    payments.capture(order).also { emit(PaymentCaptured(order.orderId, it.receipt.id)) }
+fun placeOrder(catalog: Catalog, orders: Orders): UseCase<PlaceOrder, Failure<OrderError>, OrderDto> =
+  useCase("PlaceOrder") { command ->
+    ensure(command.items.isNotEmpty()) { OrderError.EmptyOrder }
+    val price = step("price-items") { catalog.price(command.items) }
+    val order = OrderDto(command.orderId, price)
+    step("save-order") { orders.save(order) }
+    order
   }
 ```
 
-`Payments` doesn't depend on this library. A function that can fail declares `context(_: Raise<OrderError>)`, which is plain Arrow, and you can test it with `either { payments.capture(order) }`. Inside a step block you can also `emit` domain events and read the request `context`. `.guard` checks the state and passes it on unchanged.
+`step` runs its block and returns the block's value. The name shows up in logs and summaries, so give a step to each part that talks to another system or that you'd want to find in a log. Everything else can stay a plain line of code. Names are for humans and dashboards: keep them constant, and leave user data out.
 
-To name a step once and reuse it, or to pass it to `parallel`, `parallelJoin`, `thenIf` or `thenLaunch`, define it with `workflow`:
-
-```kotlin
-val validateOrder = workflow<OrderDraft, ValidatedOrder, OrderError>("validate-order") { draft ->
-  ensure(draft.items.isNotEmpty()) { OrderError.EmptyOrder }
-  emit(OrderValidated(draft.orderId))
-  ValidatedOrder(draft.orderId, draft.items)
-}
-```
-
-The third type argument is the error type the step can raise. Use `Nothing` for a step that never raises; it fits any pipeline. `guard<T, OrderError>("id") { }` builds a reusable pass-through check the same way. `mapInput`, `mapOutput`, and `mapError` adapt a reusable step to a pipeline whose types differ, and keep its id.
-
-Import `ensure` and the other `Raise` helpers from `arrow.core.raise`, or from `arrow.core.raise.context` inside `context(_: Raise<...>)` functions. Thrown exceptions, including a timeout a step starts with its own `withTimeout`, become `Failure.Unexpected`. To unit-test a reusable step, call it directly: `validateOrder(draft)` returns `Either<Failure<OrderError>, WorkflowResult<ValidatedOrder>>` with the new state, the events, and the context.
-
-A reusable step can be given a timeout, retries, and a fallback. Each returns a step with the same id. Retry policy is an Arrow [`Schedule`](https://arrow-kt.io/learn/resilience/retry-and-repeat/), which receives each `Failure`:
+Build each use case once, at startup, and call it like a function:
 
 ```kotlin
-val transient = Schedule.exponential<Failure<PaymentError>>(200.milliseconds)
-  .and(Schedule.recurs(2))
-  .doWhile { failure, _ -> failure == Failure.Raised(PaymentError.Unavailable) }
-
-val chargeCard = workflow<PricedOrder, PaidOrder, PaymentError>("charge-card") { payments.capture(it) }
-  .timeout(2.seconds) { PaymentError.NeedsReconciliation }
-  .retry(transient)                             // keeps only the successful attempt's events
-  .recover { order, error ->                    // raised errors only; exceptions pass through
-    if (error is PaymentError.Declined) queueForManualReview(order) else raise(error)
-  }
+val result: Either<Failure<OrderError>, OrderDto> = placeOrder(command)
 ```
 
-Here `Unavailable` means the provider refused the request before any debit. A timeout can hide a completed charge. [Reconcile it before trying again](tutorial/10-resilience.md) or use a provider that [deduplicates a stable payment key](tutorial/14-putting-it-together.md#retrying-with-a-payment-key).
-
-## Composing Steps
-
-In this [checkout example](../src/test/kotlin/io/liquidsoftware/workflow/OrderProcessingExampleTest.kt), the shop requires stock confirmation before payment and a successful payment before shipment. Each prerequisite has its own [state type](design-guidance.md#model-prerequisites-as-types).
+If your dependency injection container wants a class for each use case, delegate to the function:
 
 ```kotlin
-val processOrder: UseCase<ProcessOrder, ApiError, OrderReceipt> =
-  useCase(name = "ProcessOrder", errors = ::toApiError) {
-    startWith { command -> OrderDraft(command.orderId, command.items, command.paymentToken) }
-      .then(validateOrder)
-      .parallelJoin(calculateSubtotal, calculateTax) { subtotal, tax ->
-        PricedOrder(order = this, subtotal = subtotal.amount, tax = tax.amount)
-      }
-      .then(checkInventory)
-      .then(capturePayment)
-      .then(prepareShipment)
-      .thenLaunch(sendConfirmation)
-      .result { shipment -> OrderReceipt(shipment.paid.orderId, shipment.paid.total, shipment.trackingNumber) }
-  }
+class PlaceOrderUseCase(catalog: Catalog, orders: Orders) :
+  UseCase<PlaceOrder, Failure<OrderError>, OrderDto> by placeOrder(catalog, orders)
 ```
 
-| Pipeline method | Use when |
-| --- | --- |
-| `startWith { input -> state }` | Convert public input into the first state. |
-| `.then("id") { state -> next }` | Run the next step, written inline. Its output becomes the new state. |
-| `.then(step)` | Run a reusable step defined with `workflow`. |
-| `.then(step, input = { it.order }) { out -> copy(order = out) }` | Run a step on part of the state and merge its output back. The current state is `this`. |
-| `.then(fulfilOrder)` | Append a reusable pipeline built with `pipeline<S, E>()`. Its steps keep their own ids. |
-| `.guard("id") { state -> }` | Check the state with `ensure` or `raise` and pass it on unchanged. |
-| `.thenIf(step) { state -> Boolean }` | Run a step only when the predicate matches. The step must keep the state type. |
-| `.branch(ifTrue, ifFalse) { state -> Boolean }` | Run one of two steps that produce the same next state type. |
-| `.parallel(a, b, ...)` | Run side-effect steps concurrently and keep the current state. |
-| `.parallelJoin(a, b, ...) { x, y -> state }` | Run 2 to 8 steps concurrently and merge their outputs into a new state. The current state is `this`. |
-| `.parallelJoin(..., policy = ParallelErrorPolicy.FailFast) { ... }` | Cancel the remaining branches on the first failure. The default, `WaitAll`, waits for all branches and returns the first error by parameter order. |
-| `.thenLaunch(step, timeout = 2.seconds)` | Start side-effect work that later steps don't wait for. The use case still returns only after launched work finishes, even when a step fails, so pass `timeout`, or set `launchTimeout` in the config, for anything that talks to the network. If the launched step fails or cancels itself, the main outcome stands. Caller cancellation still propagates. |
-| `.awaitLaunched()` | Wait for launched work when a later step needs its events or failures. Pending work is always merged before `.result`. |
-| `.result { state -> output }` | Project public output. `events`, `context`, and `requireEvent<T>()` are in scope. Required. |
-| `.logging { success { }; failure { } }` | Add explicit fields to the debug finish log. |
+A use case decides what happens and in which order. Keep the rules themselves, such as how a price is calculated, in domain functions and classes that don't know this library. When one step must not run before another, let it need a value that only the other one returns. If `payments.charge` takes a `StockReservation`, nobody can charge a card before reserving the stock.
 
-Kotlin needs to know the input type to type `startWith`. Give the use case an explicit type, as above, or pass the type arguments: `useCase<ProcessOrder, OrderError, ApiError, OrderReceipt>(...) { ... }`.
+## Tell callers how it can fail
 
-For deeper API notes, see the [Workflow Reference](reference.md).
-
-### Supplying Dependencies
-
-A use case is a value, so give it dependencies the way you would any other object. The library has no dependency injection of its own and works with Spring, Koin or plain constructors.
-
-The lightest option is a function that takes the services and returns the use case:
-
-```kotlin
-fun placeOrder(payments: Payments): UseCase<PlaceOrder, ApiError, OrderDto> =
-  useCase(name = "PlaceOrder", errors = ::toApiError) {
-    startWith { command -> OrderDraft(command.id, command.items) }
-      .then(validateOrder)
-      .then(capturePayment(payments))
-      .result { order -> order.toDto() }
-  }
-```
-
-When a dependency injection framework needs one type per use case, delegate to the built use case:
-
-```kotlin
-class PlaceOrderUseCase(payments: Payments) :
-  UseCase<PlaceOrder, ApiError, OrderDto> by placeOrder(payments)
-```
-
-Callers depend on `PlaceOrderUseCase` or `UseCase<PlaceOrder, ApiError, OrderDto>`. `UseCase` is a `fun interface`, so a test can stand in a lambda: `UseCase { _, _ -> Either.Right(dto) }`. A class that groups several use cases is fine when they share dependencies, but it is never required.
-
-## Errors
-
-Error types are your own. Steps raise them, usually from a sealed hierarchy with no library supertype:
+Describe the failures a caller should handle as a sealed type of your own.
 
 ```kotlin
 sealed interface OrderError {
   data object EmptyOrder : OrderError
-  data object OutOfStock : OrderError
-  data class PaymentDeclined(val reason: String) : OrderError
+  data object UnknownCustomer : OrderError
+  data object UnknownCoupon : OrderError
+  data class OutOfStock(val sku: String) : OrderError
+  data class PaymentFailed(val error: PaymentError) : OrderError
 }
 ```
 
-Every step in a pipeline raises the pipeline's error type, a subtype of it, or `Nothing`. A step written for an unrelated error type is a compile error, like a step that doesn't accept the current state. Adapt it with `mapError`:
+The use case block is an [Arrow `Raise`](https://arrow-kt.io/learn/typed-errors/working-with-typed-errors/). `raise(error)` stops the use case with that error. So do `ensure(condition) { error }`, `ensureNotNull(value) { error }`, and `bind()` on an `Either`. Domain functions raise errors too, by asking for a `Raise` in their context:
 
 ```kotlin
-.then(chargeCard.mapError { e: PaymentError -> OrderError.PaymentDeclined(e.reason) })
+class Customers(private val known: Map<String, Customer>) {
+  context(_: Raise<OrderError>)
+  suspend fun find(id: String): Customer = ensureNotNull(known[id]) { OrderError.UnknownCustomer }
+}
 ```
 
-The `errors` mapper receives a `Failure<OrderError>`: either `Failure.Raised(error)`, or `Failure.Unexpected(cause)` for an exception nobody raised on purpose. A use case wired wrongly, such as a `requireEvent` for an event no step emits, fails with a `WorkflowCompositionException` as the cause. The mapper's parameter type tells the use case its error type:
+If a function returns an `Either`, call `bind()` inside the step: `step("save-order") { orders.save(order).bind() }`. Without `bind()`, the error is just a value. The step counts as succeeded and the use case goes on.
+
+In functions that ask for a `Raise`, import `ensure`, `raise` and the others from `arrow.core.raise.context`. In a use case block, those and the ones from `arrow.core.raise` both work.
+
+Callers get a `Failure<OrderError>`: either `Raised`, with your error, or `Unexpected`, with an exception. Pass a function as `errors` to turn it into what your callers understand. The compiler checks that it covers every case.
 
 ```kotlin
 fun toApiError(failure: Failure<OrderError>): ApiError = when (failure) {
   is Failure.Raised -> when (failure.error) {
     OrderError.EmptyOrder -> ApiError(400, "empty-order")
-    OrderError.OutOfStock -> ApiError(409, "out-of-stock")
-    is OrderError.PaymentDeclined -> ApiError(402, "payment-declined")
+    OrderError.UnknownCustomer -> ApiError(404, "unknown-customer")
+    OrderError.UnknownCoupon -> ApiError(400, "unknown-coupon")
+    is OrderError.OutOfStock -> ApiError(409, "out-of-stock")
+    is OrderError.PaymentFailed -> ApiError(402, "payment-failed")
   }
   is Failure.Unexpected -> ApiError(500, "internal")
 }
 ```
 
-Omit `errors` to get `UseCase<I, Failure<OrderError>, O>`. The mapper should be total and non-throwing. If it throws, the exception propagates to the caller.
+```kotlin
+fun placeOrder(catalog: Catalog, customers: Customers): UseCase<PlaceOrder, ApiError, OrderDto> =
+  useCase("PlaceOrder", errors = ::toApiError) { command ->
+```
 
-The pipeline stops at the first failure. If a `withTimeout` inside `startWith`, a step or `result` expires while the caller remains active, the mapper receives `Failure.Unexpected`. For an expected deadline, use the step's `timeout` combinator to raise your own error. Cancelling the caller or reaching its deadline propagates cancellation.
+Throw exceptions for bugs and outages only. They stop the use case too, and they are [logged for you](#see-what-happened-in-production).
 
-## Context
-
-`WorkflowContext` carries typed request metadata, such as a correlation ID, through the use case. Declare each `Key` once and share it, because keys compare by identity:
+To handle an error inside the use case, use Arrow's `recover`. Here, a coupon that doesn't work gives no discount:
 
 ```kotlin
-object Keys {
-  val TENANT = Key<String>("tenant")
+val discount = recover({ step("apply-coupon") { catalog.discount(command.coupon.orEmpty(), price) } }) { _: OrderError -> 0L }
+```
+
+`recover` leaves exceptions alone, so a bug never turns into a fallback. To handle an exception, catch its own type, such as `IOException`. `catch (e: Exception)` and `runCatching` also catch the errors you raise and the caller's cancellation, because both travel as exceptions.
+
+When a use case raises no errors at all, the compiler can't tell what its error type is. Write `useCase<_, Nothing, _>("Name") { ... }`.
+
+## Choose, loop, finish early and share steps
+
+A use case is Kotlin code, so use `if`, `when`, `for` and `return`:
+
+```kotlin
+useCase("PlaceOrder", errors = ::toApiError) { command: PlaceOrder ->
+  val existing = step("find-order") { orders.find(command.orderId) }
+  if (existing != null) return@useCase existing
+
+  val customer = step("load-customer") { customers.find(command.customerId) }
+  val price = step("price-items") { catalog.price(command.items) }
+  val total = when {
+    customer.member -> step("member-discount") { price * 9 / 10 }
+    command.coupon != null -> step("apply-coupon") { price - catalog.discount(command.coupon, price) }
+    else -> price
+  }
+  chargeCard(payments, command, total)
+  OrderDto(command.orderId, total).also { step("save-order") { orders.save(it) } }
 }
-
-val result = processOrder(
-  command,
-  WorkflowContext.of(WorkflowContext.CORRELATION_ID to "corr-123", Keys.TENANT to "acme"),
-)
 ```
 
-Steps, `thenIf` predicates and `result { }` read it with `context[Keys.TENANT]`. Steps can't change it: data a step produces goes in the state it returns, where the compiler can check it.
-
-To keep domain functions free of `Key` lookups, have them declare what they need as a context parameter and supply it from the step:
+`chargeCard` is a function that several use cases share. It extends `UseCaseScope`, which has `step` and everything else a use case can do:
 
 ```kotlin
-data class Tenant(val id: String)
-
-context(tenant: Tenant)
-fun priceFor(order: Order): Int = if (tenant.id == "acme") order.total * 9 / 10 else order.total
-
-.then("price") { order -> context(Tenant(context[Keys.TENANT] ?: "default")) { priceFor(order) } }
+context(_: Raise<OrderError>)
+suspend fun UseCaseScope.chargeCard(payments: Payments, command: PlaceOrder, total: Long): String =
+  step("charge-card") {
+    withError(OrderError::PaymentFailed) { payments.charge(command.orderId, command.cardToken, total) }
+  }
 ```
 
-## Observability And Data Safety
+`payments.charge` raises a `PaymentError`. Arrow's `withError` turns it into an error of this use case.
 
-Use cases emit debug-level SLF4J logs when they start and finish. By default these logs include safe operational metadata only:
+A use case can also call another one, in a step: `priceOrder(command, context).bind()`. That's a run of its own, with its own summary. Once it has succeeded, a later failure in the outer use case doesn't undo its steps.
 
-- use case name
-- success or failure outcome
-- duration
-- emitted event count
-- executed workflow count
-- on failure, the error type and the step ID when a step failed
+## Do things at the same time
 
-For example, the default DEBUG finish log shows why checkout stopped without a summary listener or custom fields.
+`parallel` runs two or three blocks at once and returns their values. It also runs a block for each item of a list.
+
+```kotlin
+val (customer, price) = parallel(
+  { step("load-customer") { customers.find(command.customerId) } },
+  { step("price-items") { catalog.price(command.items) } },
+)
+parallel(command.items) { item -> step("reserve-stock") { stock.reserve(item) } }
+```
+
+If one block fails, the others finish first, and then the use case fails with the first error in the order you wrote them. To cancel the others right away, pass `policy = ParallelErrorPolicy.FailFast`. Choose that only when stopping halfway is harmless.
+
+`launch` starts a step that the outcome doesn't depend on:
+
+```kotlin
+launch("send-receipt", timeout = 5.seconds) { mailer.sendReceipt(customer.email, order) }
+```
+
+If it fails or runs out of time, the use case still succeeds, and the [summary](#see-what-happened-in-production) lists the step in `launchedFailures`. The use case returns only when launched work has finished, so set a `timeout`, or a `launchTimeout` for all use cases in the config. Work that must happen, or that takes long, belongs in a queue or an [outbox](recipes/transactions.md#tell-other-systems).
+
+## Limit, retry and undo
+
+Time limits come from coroutines and retries from Arrow. `undo` is part of `step`.
+
+```kotlin
+private val whenUnavailable = Schedule.exponential<PaymentError>(100.milliseconds)
+  .and(Schedule.recurs(2))
+  .doWhile { error, _ -> error == PaymentError.Unavailable }
+
+context(errors: Raise<OrderError>)
+suspend fun UseCaseScope.chargeCard(payments: Payments, command: PlaceOrder, total: Long): String =
+  step("charge-card", undo = { chargeId -> payments.refund(chargeId) }) {
+    errors.withError(OrderError::PaymentFailed) {
+      retry(whenUnavailable) {
+        withTimeoutOrNull(2.seconds) { payments.charge(command.orderId, command.cardToken, total) }
+          ?: raise(PaymentError.Unavailable)
+      }
+    }
+  }
+```
+
+**Time limits.** `withTimeoutOrNull` returns `null` when time is up, and `?: raise(...)` turns that into an error of yours. With `withTimeout`, it's an exception.
+
+**Retries.** `retry` runs its block again when the block raises an error and the schedule allows it. Around a step, each attempt is recorded. Inside a step, as here, the step is recorded once. A timeout doesn't tell you whether the payment went through, so pass a key that lets the provider recognize a repeated request, such as the order ID. To retry on an exception, name its type: `Schedule.recurs<IOException>(2).retry { ... }`. Arrow's `retry` needs a `Raise` as its receiver, which is why this function names its context parameter `errors` and calls `errors.withError`. In a use case block, plain `withError` does.
+
+**Undo.** When the use case fails, crashes or is cancelled after a step has succeeded, the step's `undo` runs with the value the step returned. Undos run one at a time, last step first. If one fails, that's logged and the others still run.
+
+```kotlin
+val price = step("price-items") { catalog.price(command.items) }
+parallel(command.items) { item ->
+  step("reserve-stock", undo = { stock.release(it) }) { stock.reserve(item) }
+}
+chargeCard(payments, command, price)
+val order = OrderDto(command.orderId, price)
+step("save-order") { orders.save(order) }
+```
+
+If `save-order` throws, the card is refunded and then the stock released. Three limits to know:
+
+- A step that fails isn't undone, even if it did part of its work. That includes a payment that timed out. Let the step clean up after itself, or check later.
+- Undo runs in this process. If the process dies, nothing is undone. When that matters, record what you're about to do and have a job check it.
+- An error you handled with `recover` undoes nothing, because the use case goes on.
+
+For changes in one database, use [a transaction in one step](recipes/transactions.md) instead.
+
+## Publish events
+
+`emit` records that something happened in the domain. Any class can be an event if it implements `Event`.
+
+```kotlin
+emit(OrderPlaced(order.orderId, order.total))
+```
+
+After the use case succeeds, `onEvents` in the config receives all of its events, in order. A use case that fails publishes nothing.
+
+```kotlin
+fun appConfig(bus: EventBus, metrics: Metrics): UseCaseConfig = useCaseConfig {
+  onEvents { events -> events.forEach { bus.publish(it) } }
+  onSummary { summary -> metrics.record(summary) }
+  launchTimeout(10.seconds)
+}
+```
+
+Pass the config to each use case: `useCase("PlaceOrder", config = config) { ... }`. The caller waits while events are delivered. If a listener throws, that's logged, and the result stays the same. An event is lost if the process dies before it is delivered. When you can't accept that, [save it with your data](recipes/transactions.md#tell-other-systems).
+
+## See what happened in production
+
+**Exceptions** are logged at ERROR by `io.liquidsoftware.workflow.UseCase`, with the step and the stack trace:
 
 ```text
-UseCase invocation finished name=PlaceOrder outcome=failure durationMs=3 events=0 workflows=1 failedStep=check-limit errorType=LimitExceeded
+UseCase crashed name=PlaceOrder step=save-order
+java.sql.SQLException (message redacted)
+    at com.example.Orders.save(Orders.kt:31)
 ```
 
-Failures in `startWith` or `result` have no `failedStep`. Keep use case names and step IDs stable and free of user data. The default fields omit command input, workflow state, event payloads, projected output and error messages.
+Exception messages can hold user data, so they are left out. If yours are safe, set `logExceptionMessages(true)` in the config. Exceptions that don't change the result, such as in launched work or an undo, are logged too. Errors you raise are not logged, because they are part of normal operation. Neither are exceptions that your own code catches or retries. The summary still lists those steps as `Crashed`.
 
-Configure formatting and summary listeners once at application startup, and pass the config to each use case like any other dependency:
+**Every run** is logged at DEBUG:
+
+```text
+UseCase finished name=PlaceOrder outcome=failed durationMs=48 steps=3 events=0 stoppedAt=charge-card errorType=PaymentFailed
+```
+
+Add your own values with `logField("items", command.items.size)`. The log contains no other data of yours.
+
+**Summaries** hold the same facts for your metrics or tracing. `onSummary` gets a `UseCaseSummary` for each run:
+
+| Property | What it tells |
+|---|---|
+| `outcome` | `Succeeded`, `Failed` (you raised an error), `Crashed` (an exception) or `Cancelled` (the caller gave up) |
+| `duration`, `steps` | How long the use case and each of its steps took, and how each step ended |
+| `stoppedAt`, `errorType` | The step where it stopped, and the class name of the error or exception |
+| `failure` | The error or exception itself, which can hold user data |
+| `launchedFailures` | Names of launched steps that failed or ran out of time |
+| `eventsCount`, `logFields`, `correlationId` | What the names say |
+
+The [metrics recipe](recipes/micrometer.md) has a complete listener.
+
+**One request** is easier to follow when each log line has its ID. Pass it as you call the use case:
 
 ```kotlin
-val appConfig = useCaseConfig {
-  outcomeStyle(OutcomeStyle.Plain)
-  defaultSummaryFields(DefaultSummaryFields.Enabled)
-  onSummary { summary -> metrics.record(summary) }
-}
-
-val processOrder = useCase("ProcessOrder", errors = ::toApiError, config = appConfig) { ... }
+placeOrder(command, UseCaseContext.of(UseCaseContext.CORRELATION_ID to requestId))
 ```
 
-`onSummary` receives a `UseCaseSummary` when the pipeline succeeds or fails. Cancellation before an outcome skips the summary. The summary includes the name, outcome, duration, event count, executed steps, failure details, launched failures and correlation ID. Error messages are redacted unless you call `summary.withErrorMessages()`.
+While the use case runs, the ID is in the logging context (SLF4J's MDC) as `correlationId`, also on other threads. You can pass other metadata with a `Key` of your own and read it with `context[key]`. What the use case works on belongs in its input.
 
-When the context has a `WorkflowContext.CORRELATION_ID`, the use case puts it in the SLF4J MDC as `correlationId` while it runs, so your own log lines inside steps carry it too.
+## Test
 
-Add per-use-case log fields after `.result`. They are typed to the final result and to the `Failure` of the use case's error type, and are only evaluated when debug logging is enabled:
+Call the use case with fakes for its services, and check the result and what the fakes were asked to do. Pass a config with a listener if you want to check where it stopped.
 
 ```kotlin
-.result { user -> UserDto(user.id, user.email) }
-.logging {
-  success { (user, events) -> field("userId", user.id) }
-  failure { failure -> field("unexpected", failure is Failure.Unexpected) }
+@Test
+fun `a failed save refunds the charge`() = runTest {
+  val payments = Payments()
+  val summaries = mutableListOf<UseCaseSummary>()
+  val config = useCaseConfig { onSummary { summaries += it } }
+  val placeOrder = Undo.placeOrder(Catalog(), Stock(), payments, Orders(down = true), config)
+
+  assertIs<Failure.Unexpected>(placeOrder(order).leftOrNull())
+  assertEquals(emptyMap(), payments.charges)
+  assertEquals("save-order", summaries.single().stoppedAt)
 }
 ```
 
-A logging block that throws, or that uses one of the reserved names `name`, `outcome`, `durationMs`, `events`, or `workflows`, is reported separately and never changes the use case result.
+Domain functions that raise errors need no use case. Arrow's `either` runs them:
 
-## Testing
+```kotlin
+assertEquals(Either.Left(OrderError.UnknownCustomer), either<OrderError, _> { customers.find("eve") })
+```
 
-Test steps and use cases as plain suspend functions, with `runTest` from `kotlinx-coroutines-test`:
+Code that calls a use case can be tested with a lambda in its place:
 
-- Call a reusable step directly. `validateOrder(draft)` returns its new state, events, and context, or the `Failure`.
-- Invoke a use case with fake services and assert on the mapped result. Register an `onSummary` listener in its `UseCaseConfig` to check which steps ran.
-- Callers of a use case can stand in a lambda, because `UseCase` is a `fun interface`.
+```kotlin
+val outOfStock = UseCase<PlaceOrder, ApiError, OrderDto> { _, _ -> Either.Left(ApiError(409, "out-of-stock")) }
+```
 
-[Design Guidance](design-guidance.md#testing) lists the edge cases worth covering.
+`runTest` skips waiting, so time limits and retries take no real time.
