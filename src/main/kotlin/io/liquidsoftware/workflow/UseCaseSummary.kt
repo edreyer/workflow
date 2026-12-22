@@ -4,6 +4,7 @@ package io.liquidsoftware.workflow
 
 import java.time.Instant
 import kotlin.time.Duration
+import kotlin.time.TimeSource
 
 /** How a use case or a step ended. */
 public enum class Outcome {
@@ -27,20 +28,34 @@ public enum class Outcome {
 public class StepRun internal constructor(
   public val name: String,
   /** The step that this one ran inside, whose [duration] includes this one's. `null` for most steps. */
-  public val parent: String?,
-  public val outcome: Outcome,
-  public val startedAt: Instant,
-  public val duration: Duration,
+  public val parent: StepRun?,
+) {
+  private val mark = TimeSource.Monotonic.markNow()
+  private var thrown: Throwable? = null
+
+  public val startedAt: Instant = Instant.now()
+  public var duration: Duration = Duration.ZERO
+    private set
+  public var outcome: Outcome = Outcome.Succeeded
+    private set
+
   /**
    * The raised error or the exception that ended the step, also when the use case went on after it. `null` for a
    * [Failed][Outcome.Failed] step if one of Arrow's own handlers around the step received the error, such as
    * `withError` or `either`, because Arrow shows it only to the handler.
    */
-  public val failure: Failure<Any?>?,
-  private val thrown: Throwable?,
-) {
+  public var failure: Failure<Any?>? = null
+    private set
+
   /** The class name of the raised error or the exception. */
   public val errorType: String? get() = failure?.typeName
+
+  internal fun end(outcome: Outcome, failure: Failure<Any?>? = null, thrown: Throwable? = null) {
+    duration = mark.elapsedNow()
+    this.outcome = outcome
+    this.failure = failure
+    this.thrown = thrown
+  }
 
   /** Coroutines can rethrow a copy of an exception, with the original as its cause. */
   internal fun endedBy(exception: Throwable?): Boolean =

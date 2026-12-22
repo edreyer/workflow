@@ -12,6 +12,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
@@ -120,14 +121,31 @@ class UseCaseSummaryTest {
     val _ = run(Unit)
 
     val (priceOrder, placeOrder) = summaries
-    assertEquals(mapOf("price-items" to null), priceOrder.steps.associate { it.name to it.parent })
+    assertEquals(mapOf("price-items" to null), priceOrder.steps.associate { it.name to it.parent?.name })
     assertEquals(
       mapOf(
         "outer" to null, "one" to "outer", "two" to "outer", "inside-one" to "one", "inside-two" to "two",
         "price-order" to "outer", "last" to null, "email" to null, "render" to "email",
       ),
-      placeOrder.steps.associate { it.name to it.parent },
+      placeOrder.steps.associate { it.name to it.parent?.name },
     )
+  }
+
+  @Test
+  fun `steps of the same name are told apart by the step they ran in`() = runTest {
+    val run = useCase<_, Nothing, _>("PlaceOrder", config = config) { _: Unit ->
+      parallel(listOf(1, 2, 3)) { item -> step("item") { step("load") { if (item == 2) error("bug") } } }
+    }
+    val _ = run(Unit)
+
+    val (loads, items) = summaries.single().steps.partition { it.name == "load" }
+    assertEquals(items.toSet(), loads.map { it.parent }.toSet())
+    assertEquals(3, items.toSet().size)
+    loads.forEach { load ->
+      val item = load.parent!!
+      assertEquals(load.outcome, item.outcome)
+      assertTrue(item.duration >= load.duration && item.startedAt <= load.startedAt)
+    }
   }
 
   @Test

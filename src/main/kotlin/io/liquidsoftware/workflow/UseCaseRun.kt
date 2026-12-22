@@ -25,7 +25,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.slf4j.LoggerFactory
 import org.slf4j.MDC
-import java.time.Instant
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.CoroutineContext
@@ -105,35 +104,21 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
     return result
   }
 
-  suspend fun <A> record(step: String, parent: String?, block: suspend () -> A): A {
-    val startedAt = Instant.now()
-    val mark = TimeSource.Monotonic.markNow()
-    var outcome = Outcome.Succeeded
-    var failure: Failure<Any?>? = null
-    var thrown: Throwable? = null
+  suspend fun <A> record(name: String, parent: StepRun?, block: suspend (StepRun) -> A): A {
+    val step = StepRun(name, parent)
     try {
-      return block().also { value ->
-        if (value is Either.Left<*>) {
-          outcome = Outcome.Failed
-          failure = Failure.Raised(value.value)
-        }
-      }
+      val value = block(step)
+      if (value is Either.Left<*>) step.end(Outcome.Failed, Failure.Raised(value.value)) else step.end(Outcome.Succeeded)
+      return value
     } catch (ex: Throwable) {
-      thrown = ex
       when {
-        !currentCoroutineContext().isActive -> outcome = Outcome.Cancelled
-        ex.isRaised() -> {
-          outcome = Outcome.Failed
-          failure = ex.raisedError()
-        }
-        else -> {
-          outcome = Outcome.Crashed
-          failure = Failure.Unexpected(ex)
-        }
+        !currentCoroutineContext().isActive -> step.end(Outcome.Cancelled, thrown = ex)
+        ex.isRaised() -> step.end(Outcome.Failed, ex.raisedError(), ex)
+        else -> step.end(Outcome.Crashed, Failure.Unexpected(ex), ex)
       }
       throw ex
     } finally {
-      steps.add(StepRun(step, parent, outcome, startedAt, mark.elapsedNow(), failure, thrown))
+      steps.add(step)
     }
   }
 
@@ -141,11 +126,11 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
    * Runs a step whose error can't reach the use case, because it is launched or an undo. The error becomes a value, for
    * [record] to see. The result is `null` when time ran out.
    */
-  private suspend fun recordApart(step: String, timeout: Duration?, block: suspend (Raise<Any?>) -> Any?): Either<Any?, Any?>? {
+  private suspend fun recordApart(name: String, timeout: Duration?, block: suspend (Raise<Any?>, StepRun) -> Any?): Either<Any?, Any?>? {
     val work: suspend () -> Either<Any?, Any?> = {
-      record(step, parent = null) {
+      record(name, parent = null) { step ->
         // The inner scope keeps a step that cancels its own job from ending the caller unreported.
-        coroutineScope { either { block(visibleToSteps()).also { if (it is Either.Left<*>) raise(it.value) } } }
+        coroutineScope { either { block(visibleToSteps(), step).also { if (it is Either.Left<*>) raise(it.value) } } }
       }
     }
     return if (timeout == null) work() else withTimeoutOrNull(timeout) { work() }
@@ -192,7 +177,7 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
   suspend fun undoLater(step: String, undo: suspend (Raise<Any?>) -> Any?) {
     undos.add(InAttempt(currentAttempt()) {
       try {
-        when (val result = recordApart(UNDO + step, config.undoTimeout, undo)) {
+        when (val result = recordApart(UNDO + step, config.undoTimeout) { raise, _ -> undo(raise) }) {
           null -> log.error("UseCase undo timed out name={} step={}", name, step)
           is Either.Left ->
             log.error("UseCase undo raised an error name={} step={} errorType={}", name, step, Failure.Raised(result.value).typeName)
@@ -219,7 +204,7 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
     undoAll(attempt)
   }
 
-  fun launch(step: String, timeout: Duration?, block: suspend (Raise<Any?>) -> Any?) {
+  fun launch(step: String, timeout: Duration?, block: suspend (Raise<Any?>, StepRun) -> Any?) {
     val _ = launched.launch {
       val result = try {
         recordApart(step, timeout, block)
