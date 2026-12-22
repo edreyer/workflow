@@ -237,6 +237,7 @@ class UndoTest {
     assertEquals(null, withTimeoutOrNull(1.seconds) { run(Unit) })
     assertEquals(10_000, currentTime)
     assertEquals(listOf("release"), done)
+    assertEquals(null, summaries.single().stoppedAt)
     assertEquals(
       listOf("undo charge-card" to Outcome.Cancelled, "undo reserve-stock" to Outcome.Succeeded),
       summaries.single().steps.takeLast(2).map { it.name to it.outcome },
