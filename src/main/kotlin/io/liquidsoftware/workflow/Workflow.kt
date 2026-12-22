@@ -353,18 +353,20 @@ internal class RaisedErrors<in E>(private val failures: Raise<Failure<Any?>>) : 
 internal class ExecutionRecorder private constructor(
   private val parent: ExecutionRecorder?,
   private val launched: Boolean,
+  /** Reports an exception that the use case's result won't show. A step run on its own has nowhere to report it. */
+  val onHiddenCrash: (stepId: String, cause: Throwable) -> Unit,
 ) {
-  constructor() : this(null, false)
+  constructor(onHiddenCrash: (stepId: String, cause: Throwable) -> Unit = { _, _ -> }) : this(null, false, onHiddenCrash)
 
   private val root: ExecutionRecorder = parent?.root ?: this
   private val executions = mutableListOf<WorkflowExecution>()
   private val failedStepIds = java.util.IdentityHashMap<Failure<*>, String>()
 
   /** A recorder for launched side effects: their executions are kept, but never count as the failing step. */
-  fun forLaunched(): ExecutionRecorder = ExecutionRecorder(this, launched = true)
+  fun forLaunched(): ExecutionRecorder = ExecutionRecorder(this, launched = true, onHiddenCrash)
 
   /** A recorder for one parallel branch. */
-  fun forBranch(): ExecutionRecorder = ExecutionRecorder(this, launched)
+  fun forBranch(): ExecutionRecorder = ExecutionRecorder(this, launched, onHiddenCrash)
 
   fun record(execution: WorkflowExecution, error: Failure<*>?) {
     synchronized(root) {
