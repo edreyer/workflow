@@ -226,7 +226,8 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
   private fun List<StepRun>.lastCancelled(): String? =
     lastOrNull { it.outcome == Outcome.Cancelled && !it.name.startsWith(UNDO) }?.name
 
-  private suspend fun undoAll(attempt: Attempt? = null) = withContext(NonCancellable) {
+  // Undos get an attempt of their own, so that a block around this one doesn't take back the events they emit.
+  private suspend fun undoAll(attempt: Attempt? = null) = withContext(NonCancellable + Attempt(this, outer = null)) {
     undos.take { attempt == null || it.isPartOf(attempt) }.asReversed().forEach { it.value() }
   }
 
