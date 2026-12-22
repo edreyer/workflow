@@ -104,8 +104,6 @@ Either.Right(Quote(totalCents=3500))
 Either.Left(Raised(error=NoBooks))
 ```
 
-0.14.0 is not on Maven Central yet. For the latest release, see [the 0.12.1 documentation](https://github.com/edreyer/workflow/tree/v0.12.1#readme).
-
 ## Learn more
 
 - [Guide](docs/guide.md): everything the library does, in one page.

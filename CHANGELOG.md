@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.14.0 - Unreleased
+## 0.14.0 - 2027-01-01
 
 Breaking: imports change. [The upgrade guide](docs/migrations/0.14.0.md) has a command for that, and shows how to convert a use case. 0.13.0 was never published, so its changes are part of this release.
 
