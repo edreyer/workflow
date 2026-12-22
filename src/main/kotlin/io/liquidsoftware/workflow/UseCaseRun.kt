@@ -52,6 +52,8 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
               launched = this
               runCatching { UseCaseBody(this@fold, this@UseCaseRun).body() }.onFailure { failure ->
                 failedStep = stepBehind(failure)
+                // Once cancelled, this scope throws its own exception and drops what the body threw while cleaning up.
+                if (!isActive && failure !is CancellationException) logCrash(failedStep, failure)
                 undoAll()
               }
             }.getOrThrow()
@@ -113,19 +115,30 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
 
   /** Runs every block at once and fails with the first failure in their order. */
   suspend fun <A> inParallel(blocks: List<suspend () -> A>, policy: ParallelErrorPolicy): List<A> {
-    val results = coroutineScope {
-      // Failures travel as values, because an exception would cancel the other blocks. The inner scope makes a block
-      // that cancels its own job fail, or its result would just be missing.
-      val jobs = blocks.map { block -> async { runCatching { coroutineScope { block() } } } }
-      if (policy == ParallelErrorPolicy.FailFast) {
-        jobs.forEach { job -> val _ = launch { if (job.await().isFailure) jobs.forEach { it.cancel() } } }
+    val failures = SharedList<Throwable>()
+    var thrown: Throwable? = null
+    try {
+      val results = coroutineScope {
+        // Failures travel as values, because an exception would cancel the other blocks. The inner scope makes a block
+        // that cancels its own job fail, or its result would just be missing.
+        val jobs = blocks.map { block ->
+          async {
+            runCatching { coroutineScope { block() } }
+              .onFailure { if (isActive || it !is CancellationException) failures.add(it) }
+          }
+        }
+        if (policy == ParallelErrorPolicy.FailFast) {
+          jobs.forEach { job -> val _ = launch { if (job.await().isFailure) jobs.forEach { it.cancel() } } }
+        }
+        jobs.joinAll()
+        jobs.mapNotNull { job -> if (job.isCancelled) null else job.await() }
       }
-      jobs.joinAll()
-      jobs.mapNotNull { job -> if (job.isCancelled) null else job.await() }
+      thrown = results.firstNotNullOfOrNull { it.exceptionOrNull() }
+      return results.map { it.getOrThrow() }
+    } finally {
+      // At most one failure reaches the caller, so a crash behind it would go unseen.
+      failures.snapshot().filterNot { it === thrown || it.isRaised() }.forEach { logCrash(stepBehind(it), it) }
     }
-    // Only the first failure reaches the caller, so a crash behind it would go unseen.
-    results.mapNotNull { it.exceptionOrNull() }.drop(1).filterNot { it.isRaised() }.forEach { logCrash(stepBehind(it), it) }
-    return results.map { it.getOrThrow() }
   }
 
   fun undoLater(step: String, undo: suspend () -> Unit) {
@@ -146,7 +159,7 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
       val finished = try {
         if (timeout == null) work() else withTimeoutOrNull(timeout) { work() }
       } catch (failure: Throwable) {
-        if (!isActive) throw failure
+        if (!isActive && failure is CancellationException) throw failure
         if (!failure.isRaised()) logCrash(step, failure)
         null
       }

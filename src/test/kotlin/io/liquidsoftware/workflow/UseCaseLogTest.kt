@@ -14,10 +14,12 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import org.slf4j.LoggerFactory
 
 class UseCaseLogTest {
@@ -163,6 +165,35 @@ class UseCaseLogTest {
     logged.list.clear()
     val _ = run("parallel crash")
     assertEquals(listOf(crash("reserve-stock"), crash("onSummary")), lines())
+  }
+
+  @Test
+  fun `an exception thrown while cancelled work cleans up is logged once`() = runTest {
+    val summaries = mutableListOf<UseCaseSummary>()
+    suspend fun crashInCleanup(): Nothing = try { awaitCancellation() } finally { error("bug") }
+    val run = useCase("PlaceOrder", config = useCaseConfig { onSummary { summaries += it } }) { where: String ->
+      when (where) {
+        "sibling" -> parallel(
+          { step("reserve-stock") { crashInCleanup() } },
+          { step("charge-card") { delay(1); raise(Declined("tok-secret")) } },
+          policy = ParallelErrorPolicy.FailFast,
+        )
+        "parallel" -> parallel({ step("reserve-stock") { crashInCleanup() } }, { awaitCancellation() })
+        "body" -> step("reserve-stock") { crashInCleanup() }
+        "launch" -> launch("reserve-stock") { crashInCleanup() }
+      }
+    }
+    val crash = listOf("ERROR UseCase crashed name=PlaceOrder step=reserve-stock")
+
+    assertEquals(Failure.Raised(Declined("tok-secret")), run("sibling").leftOrNull())
+    assertEquals(crash, lines())
+    for (where in listOf("parallel", "body", "launch")) {
+      logged.list.clear()
+      assertNull(withTimeoutOrNull(1.seconds) { run(where) }, where)
+      assertEquals(crash, lines(), where)
+      assertEquals(Outcome.Cancelled, summaries.last().outcome, where)
+      assertEquals("reserve-stock", summaries.last().stoppedAt, where)
+    }
   }
 
   @Test
