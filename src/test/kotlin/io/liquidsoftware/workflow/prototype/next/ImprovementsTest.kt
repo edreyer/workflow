@@ -3,6 +3,7 @@ package io.liquidsoftware.workflow.prototype.next.improvements
 import arrow.core.Either
 import arrow.core.raise.Raise
 import arrow.core.raise.context.ensureNotNull
+import arrow.core.raise.either
 import arrow.core.raise.ensure
 import ch.qos.logback.classic.Level
 import ch.qos.logback.classic.Logger
@@ -177,6 +178,26 @@ object Undoing {
   }
 }
 
+/** The opening example for a new README. */
+class ReadmeOpening(private val customers: Shop, private val catalog: Shop, private val payments: Shop, private val orders: Shop) {
+  context(_: Raise<OrderError>)
+  suspend fun before(command: PlaceOrder): OrderDto {
+    val customer = customers.customer(command.customerId)
+    val total = catalog.price(command.items)
+    val chargeId = payments.charge(command.cardToken, total)
+    orders.save("${command.orderId} for ${customer.id}")
+    return OrderDto(command.orderId, total, chargeId)
+  }
+
+  val after = useCase("PlaceOrder") { command: PlaceOrder ->
+    val customer = step("load-customer") { customers.customer(command.customerId) }
+    val total = step("price-items") { catalog.price(command.items) }
+    val chargeId = step("charge-card", undo = { payments.refund(it) }) { payments.charge(command.cardToken, total) }
+    step("save-order") { orders.save("${command.orderId} for ${customer.id}") }
+    OrderDto(command.orderId, total, chargeId)
+  }
+}
+
 class ImprovementsTest {
   private val order = PlaceOrder("o-1", "alice", listOf("book", "pen"), "tok-secret")
   private val logger = LoggerFactory.getLogger("io.liquidsoftware.workflow.UseCase") as Logger
@@ -197,6 +218,15 @@ class ImprovementsTest {
       assertEquals(PlainBody.before(Shop())(command), PlainBody.after(Shop())(command))
     }
     assertEquals(Either.Right(OrderDto("o-1", 1_800, "ch-1800")), PlainBody.after(Shop())(order))
+  }
+
+  @Test
+  fun `the README example gives the same results`() = runTest {
+    val shop = Shop()
+    val example = ReadmeOpening(shop, shop, shop, shop)
+    for (command in listOf(order, order.copy(customerId = "eve"))) {
+      assertEquals(either<OrderError, OrderDto> { example.before(command) }.mapLeft { Failure.Raised(it) }, example.after(command))
+    }
   }
 
   @Test
