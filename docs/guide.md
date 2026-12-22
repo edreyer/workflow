@@ -159,6 +159,8 @@ val (customer, price) = parallel(
 parallel(command.items) { item -> step("reserve-stock") { stock.reserve(item) } }
 ```
 
+To spare a connection pool or a slow service, limit how many items run at once: `parallel(command.items, concurrency = 8) { ... }`.
+
 If one block fails, the others finish first, and then the use case fails with the first error in the order you wrote them. To cancel the others right away, pass `policy = ParallelErrorPolicy.FailFast`. Choose that only when stopping halfway is harmless.
 
 `launch` starts a step that the outcome doesn't depend on:
@@ -194,7 +196,7 @@ suspend fun UseCaseScope.chargeCard(payments: Payments, command: PlaceOrder, tot
 
 **Retries.** `retry` runs its block again when the block raises an error and the schedule allows it. Around a step, each attempt is recorded. Inside a step, as here, the step is recorded once. A timeout doesn't tell you whether the payment went through, so pass a key that lets the provider recognize a repeated request, such as the order ID. To retry on an exception, use Arrow's other `retry`, from `arrow.resilience`, and name the exception's type: `Schedule.recurs<IOException>(2).retry { ... }`.
 
-**Undo.** When the use case fails, crashes or is cancelled after a step has succeeded, the step's `undo` runs with the value the step returned. Undos run one at a time, last step first. An undo can raise errors of any type. If one fails, that's logged and the others still run.
+**Undo.** When the use case fails, crashes or is cancelled after a step has succeeded, the step's `undo` runs with the value the step returned. Undos run one at a time, last step first. An undo can raise errors of any type. If one fails, that's logged and the others still run. The caller waits for them, even after it has given up, so set an `undoTimeout` in the config if an undo could hang.
 
 ```kotlin
 val price = step("price-items") { catalog.price(command.items) }
@@ -206,11 +208,25 @@ val order = OrderDto(command.orderId, price)
 step("save-order") { orders.save(order) }
 ```
 
-If `save-order` throws, the card is refunded and then the stock released. Three limits to know:
+If `save-order` throws, the card is refunded and then the stock released. Two limits to know:
 
 - A step that fails isn't undone, even if it did part of its work. That includes a payment that timed out. Let the step clean up after itself, or check later.
 - Undo runs in this process. If the process dies, nothing is undone. When that matters, record what you're about to do and have a job check it.
-- An error you handled with `recover` undoes nothing, because the use case goes on.
+
+An error you handled with `recover` undoes nothing, because the use case goes on. When the fallback should start clean, put the first attempt in `undoOnFailure`:
+
+```kotlin
+val status = recover({
+  undoOnFailure {
+    parallel(command.items) { item ->
+      step("reserve-stock", undo = { stock.release(it) }) { stock.reserve(item) }
+    }
+    "ready to ship"
+  }
+}) { _: OrderError -> "back-ordered" }
+```
+
+If one item is sold out, the others are released before the order becomes a back order. If the use case fails later, the reservations of a successful attempt are undone as usual. `undoOnFailure` also works inside `retry`, so that each attempt cleans up after itself.
 
 For changes in one database, use [a transaction in one step](recipes/transactions.md) instead.
 

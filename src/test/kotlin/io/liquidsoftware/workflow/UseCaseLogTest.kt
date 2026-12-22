@@ -170,6 +170,17 @@ class UseCaseLogTest {
   }
 
   @Test
+  fun `an undo that runs out of time is logged`() = runTest {
+    val run = useCase("PlaceOrder", config = useCaseConfig { undoTimeout(1.seconds) }) { _: Unit ->
+      step("charge-card", undo = { awaitCancellation() }) { }
+      raise(Declined("tok-secret"))
+    }
+    val _ = run(Unit)
+
+    assertEquals(listOf("ERROR UseCase undo timed out name=PlaceOrder step=charge-card"), lines())
+  }
+
+  @Test
   fun `an exception thrown while cancelled work cleans up is logged once`() = runTest {
     val summaries = mutableListOf<UseCaseSummary>()
     suspend fun crashInCleanup(): Nothing = try { awaitCancellation() } finally { error("bug") }
@@ -186,6 +197,7 @@ class UseCaseLogTest {
           val _ = parallel({ step("reserve-stock") { crashInCleanup() } }, { awaitCancellation() })
         }
         "body" -> step("reserve-stock") { crashInCleanup() }
+        "undoOnFailure" -> undoOnFailure { step("reserve-stock") { crashInCleanup() } }
         "launch" -> launch("reserve-stock") { crashInCleanup() }
       }
     }
@@ -193,7 +205,7 @@ class UseCaseLogTest {
 
     assertEquals(Failure.Raised(Declined("tok-secret")), run("sibling").leftOrNull())
     assertEquals(crash, lines())
-    for (where in listOf("parallel", "body", "launch")) {
+    for (where in listOf("parallel", "body", "undoOnFailure", "launch")) {
       logged.list.clear()
       assertNull(withTimeoutOrNull(1.seconds) { run(where) }, where)
       assertEquals(crash, lines(), where)

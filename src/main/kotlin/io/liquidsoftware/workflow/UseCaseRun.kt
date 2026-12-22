@@ -12,21 +12,33 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.slf4j.MDCContext
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.slf4j.LoggerFactory
 import org.slf4j.MDC
 import java.time.Instant
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.intrinsics.startCoroutineUninterceptedOrReturn
+import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
+import kotlin.coroutines.jvm.internal.CoroutineStackFrame
 import kotlin.time.Duration
 import kotlin.time.TimeSource
 
 private val log = LoggerFactory.getLogger("io.liquidsoftware.workflow.UseCase")
+
+/** Starts the name of the step that an undo is recorded as. */
+private const val UNDO = "undo "
 
 /** Everything one invocation of a use case collects, and the code that ends it. */
 internal class UseCaseRun(private val name: String, val config: UseCaseConfig, val context: UseCaseContext) {
@@ -34,7 +46,7 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
   val fields = SharedList<Pair<String, Any?>>()
 
   private val steps = SharedList<StepRun>()
-  private val undos = SharedList<suspend () -> Unit>()
+  private val undos = SharedList<Undo>()
   private val launchedFailures = SharedList<String>()
   private val started = TimeSource.Monotonic.markNow()
   private lateinit var launched: CoroutineScope
@@ -124,14 +136,25 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
 
   /**
    * Runs a step whose error can't reach the use case, because it is launched or an undo. The error becomes a value, for
-   * [record] to see. The inner scope keeps a step that cancels its own job from ending the caller unreported.
+   * [record] to see. The result is `null` when time ran out.
    */
-  private suspend fun recordApart(step: String, block: suspend (Raise<Any?>) -> Any?): Either<Any?, Any?> = record(step, parent = null) {
-    coroutineScope { either { block(this).also { if (it is Either.Left<*>) raise(it.value) } } }
+  private suspend fun recordApart(step: String, timeout: Duration?, block: suspend (Raise<Any?>) -> Any?): Either<Any?, Any?>? {
+    val work: suspend () -> Either<Any?, Any?> = {
+      record(step, parent = null) {
+        // The inner scope keeps a step that cancels its own job from ending the caller unreported.
+        coroutineScope { either { block(this).also { if (it is Either.Left<*>) raise(it.value) } } }
+      }
+    }
+    return if (timeout == null) work() else withTimeoutOrNull(timeout) { work() }
   }
 
   /** Runs every block at once and fails with the first failure in their order. */
-  suspend fun <A> inParallel(blocks: List<suspend () -> A>, policy: ParallelErrorPolicy): List<A> {
+  suspend fun <A> inParallel(
+    blocks: List<suspend () -> A>,
+    policy: ParallelErrorPolicy,
+    concurrency: Int = Int.MAX_VALUE,
+  ): List<A> {
+    val slots = Semaphore(concurrency)
     val failures = SharedList<Throwable>()
     var thrown: Throwable? = null
     try {
@@ -140,8 +163,11 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
         // that cancels its own job fail, or its result would just be missing.
         val jobs = blocks.map { block ->
           async {
-            runCatching { coroutineScope { block() } }
-              .onFailure { if (isActive || it !is CancellationException) failures.add(it) }
+            slots.withPermit {
+              if (policy == ParallelErrorPolicy.FailFast && failures.snapshot().isNotEmpty()) awaitCancellation() // Its turn came too late.
+              runCatching { coroutineScope { block() } }
+                .onFailure { if (isActive || it !is CancellationException) failures.add(it) }
+            }
           }
         }
         if (policy == ParallelErrorPolicy.FailFast) {
@@ -158,23 +184,35 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
     }
   }
 
-  fun undoLater(step: String, undo: suspend (Raise<Any?>) -> Any?) {
-    undos.add {
+  suspend fun undoLater(step: String, undo: suspend (Raise<Any?>) -> Any?) {
+    undos.add(Undo(currentAttempt()) {
       try {
-        val result = recordApart("undo $step", undo)
-        if (result is Either.Left) {
-          log.error("UseCase undo raised an error name={} step={} errorType={}", name, step, Failure.Raised(result.value).typeName)
+        when (val result = recordApart(UNDO + step, config.undoTimeout, undo)) {
+          null -> log.error("UseCase undo timed out name={} step={}", name, step)
+          is Either.Left ->
+            log.error("UseCase undo raised an error name={} step={} errorType={}", name, step, Failure.Raised(result.value).typeName)
+          is Either.Right -> Unit
         }
       } catch (failure: Throwable) {
-        logCrash("undo $step", failure)
+        logCrash(UNDO + step, failure)
       }
+    })
+  }
+
+  suspend fun <A> undoOnFailure(block: suspend () -> A): A {
+    val attempt = Attempt(this, outer = currentAttempt())
+    try {
+      return withElement(attempt, block).also { if (it is Either.Left<*>) undoAll(attempt) }
+    } catch (failure: Throwable) {
+      undoAll(attempt)
+      throw failure
     }
   }
 
   fun launch(step: String, timeout: Duration?, block: suspend (Raise<Any?>) -> Any?) {
     val _ = launched.launch {
       val result = try {
-        if (timeout == null) recordApart(step, block) else withTimeoutOrNull(timeout) { recordApart(step, block) }
+        recordApart(step, timeout, block)
       } catch (failure: Throwable) {
         if (!isActive && failure is CancellationException) throw failure
         logCrash(step, failure)
@@ -184,11 +222,17 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
     }
   }
 
+  private suspend fun currentAttempt(): Attempt? = currentCoroutineContext()[Attempt]?.takeIf { it.run === this }
+
   // A step inside another one ends first and keeps the blame.
   private fun stepBehind(failure: Throwable?): String? = steps.snapshot().firstOrNull { it.endedBy(failure) }?.name
 
-  private suspend fun undoAll() = withContext(NonCancellable) {
-    undos.drain().asReversed().forEach { undo -> undo() }
+  // Parallel and launched steps are cancelled one by one, without an exception that reaches the body.
+  private fun List<StepRun>.lastCancelled(): String? =
+    lastOrNull { it.outcome == Outcome.Cancelled && !it.name.startsWith(UNDO) }?.name
+
+  private suspend fun undoAll(attempt: Attempt? = null) = withContext(NonCancellable) {
+    undos.take { attempt == null || it.isPartOf(attempt) }.asReversed().forEach { it.run() }
   }
 
   private fun finish(outcome: Outcome, failure: Failure<Any?>?) {
@@ -199,8 +243,7 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
       outcome = outcome,
       duration = started.elapsedNow(),
       steps = ran,
-      // Parallel and launched steps are cancelled one by one, without an exception that reaches the body.
-      stoppedAt = stepBehind(stoppedBy) ?: if (outcome == Outcome.Cancelled) ran.lastOrNull { it.outcome == outcome }?.name else null,
+      stoppedAt = stepBehind(stoppedBy) ?: if (outcome == Outcome.Cancelled) ran.lastCancelled() else null,
       failure = failure,
       eventsCount = events.snapshot().size,
       launchedFailures = launchedFailures.snapshot(),
@@ -245,6 +288,32 @@ internal suspend fun <A> withCorrelationId(context: UseCaseContext, block: suspe
 @OptIn(DelicateRaiseApi::class)
 private fun Throwable.isRaised(): Boolean = this is RaiseCancellationException
 
+/** One [UseCaseRun.undoOnFailure] block of [run], possibly inside an [outer] one. Its coroutine context holds it. */
+private class Attempt(val run: UseCaseRun, val outer: Attempt?) : AbstractCoroutineContextElement(Attempt) {
+  companion object Key : CoroutineContext.Key<Attempt>
+}
+
+private class Undo(val attempt: Attempt?, val run: suspend () -> Unit) {
+  fun isPartOf(other: Attempt): Boolean = generateSequence(attempt) { it.outer }.any { it === other }
+}
+
+/**
+ * Runs [block] with [element] in its coroutine context. `withContext` would also give the block a job of its own. When
+ * the use case is cancelled, that job hides an exception that the block throws while it cleans up.
+ */
+private suspend fun <A> withElement(element: CoroutineContext.Element, block: suspend () -> A): A =
+  suspendCoroutineUninterceptedOrReturn { caller ->
+    block.startCoroutineUninterceptedOrReturn(ContinuationWithElement(caller, element))
+  }
+
+/** Coroutines follow the frames to restore thread-local values such as the MDC, so this can't be a plain [Continuation]. */
+private class ContinuationWithElement<A>(private val caller: Continuation<A>, element: CoroutineContext.Element) :
+  Continuation<A> by caller, CoroutineStackFrame {
+  override val context: CoroutineContext = caller.context + element
+  override val callerFrame: CoroutineStackFrame? get() = caller as? CoroutineStackFrame
+  override fun getStackTraceElement(): StackTraceElement? = null
+}
+
 /** A list that steps running at the same time can add to. */
 internal class SharedList<T> {
   private val items = mutableListOf<T>()
@@ -255,5 +324,8 @@ internal class SharedList<T> {
 
   fun snapshot(): List<T> = synchronized(items) { items.toList() }
 
-  fun drain(): List<T> = synchronized(items) { items.toList().also { items.clear() } }
+  /** Removes the items that match, and returns them. */
+  fun take(matches: (T) -> Boolean): List<T> = synchronized(items) {
+    items.filter(matches).also { val _ = items.removeAll(matches) }
+  }
 }

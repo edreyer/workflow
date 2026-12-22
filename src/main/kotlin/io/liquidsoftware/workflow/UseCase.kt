@@ -99,7 +99,8 @@ public class UseCaseScope internal constructor(private val run: UseCaseRun, priv
    *
    * Undos run in reverse order. One that fails is logged and does not stop the others. It can raise an error of any
    * type, or return it in an `Either`. Undos run in this process only, so they do not survive a crash of the process,
-   * and a step that failed itself is not undone.
+   * and a step that failed itself is not undone. Limit how long they take with
+   * [undoTimeout][UseCaseConfigBuilder.undoTimeout].
    *
    * @param name A stable name for logs and summaries. Do not include user or request data.
    */
@@ -113,6 +114,25 @@ public class UseCaseScope internal constructor(private val run: UseCaseRun, priv
     if (value !is Either.Left<*>) run.undoLater(name) { raise -> undo(raise, value) }
     return value
   }
+
+  /**
+   * Runs [block]. If it fails, undoes the steps it finished before the failure goes on, so a fallback or another
+   * attempt starts clean. If it succeeds, its steps are undone when the use case fails later, like any others.
+   *
+   * ```kotlin
+   * recover({
+   *   undoOnFailure {
+   *     step("reserve-stock", undo = { stock.release(it) }) { stock.reserve(order) }
+   *     step("charge-card") { payments.charge(token, total) }
+   *   }
+   * }) { _: OrderError -> step("back-order") { suppliers.order(order) } }
+   * ```
+   *
+   * Steps inside [launch] don't belong to the block, and events it emitted stay recorded. The block has a coroutine
+   * context of its own, so it can't emit to a flow around it.
+   */
+  @IgnorableReturnValue
+  public suspend fun <A> undoOnFailure(block: suspend () -> A): A = run.undoOnFailure(block)
 
   /**
    * Runs [a] and [b] at the same time. Each can hold any number of steps. If both raise an error, the use case fails
@@ -146,13 +166,20 @@ public class UseCaseScope internal constructor(private val run: UseCaseRun, priv
    * ```kotlin
    * parallel(order.lines) { line -> step("reserve-stock") { stock.reserve(line) } }
    * ```
+   *
+   * @param concurrency How many items run at the same time at most. There is no limit by default, so set one when each
+   * item needs something scarce, such as a database connection.
    */
   @IgnorableReturnValue
   public suspend fun <T, A> parallel(
     items: Iterable<T>,
+    concurrency: Int = Int.MAX_VALUE,
     policy: ParallelErrorPolicy = ParallelErrorPolicy.WaitAll,
     block: suspend (item: T) -> A,
-  ): List<A> = run.inParallel(items.map { item -> suspend { block(item) } }, policy)
+  ): List<A> {
+    require(concurrency > 0) { "concurrency must be positive, was $concurrency" }
+    return run.inParallel(items.map { item -> suspend { block(item) } }, policy, concurrency)
+  }
 
   /**
    * Starts a step the outcome does not depend on, such as an email. If it fails, the use case still succeeds, and the

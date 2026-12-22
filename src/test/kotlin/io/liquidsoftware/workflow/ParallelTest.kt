@@ -45,6 +45,37 @@ class ParallelTest {
     assertEquals(Either.Right(emptyList()), run(emptyList()))
   }
 
+  @Test
+  fun `a list runs no more items at once than concurrency allows`() = runTest {
+    var running = 0
+    var most = 0
+    val run = useCase<_, Nothing, _>("Load") { concurrency: Int ->
+      parallel((1..10).toList(), concurrency) { item ->
+        most = maxOf(most, ++running)
+        delay(100)
+        running--
+        item
+      }
+    }
+
+    assertEquals(Either.Right((1..10).toList()), run(4))
+    assertEquals(4, most)
+    assertEquals(300, currentTime)
+    assertIs<IllegalArgumentException>(assertIs<Failure.Unexpected>(run(0).leftOrNull()).cause)
+  }
+
+  @Test
+  fun `FailFast doesn't start the items that wait their turn`() = runTest {
+    val run = useCase("Reserve", config = config) { _: Unit ->
+      parallel(listOf(1, 2, 3), concurrency = 1, policy = ParallelErrorPolicy.FailFast) { item ->
+        step("item-$item") { delay(10); ensure(item != 1) { StockError.SoldOut } }
+      }
+    }
+
+    assertEquals(Failure.Raised(StockError.SoldOut), run(Unit).leftOrNull())
+    assertEquals(mapOf("item-1" to Outcome.Failed), outcomes())
+  }
+
   private fun twoFailures(policy: ParallelErrorPolicy) = useCase("Reserve", config = config) { _: Unit ->
     parallel(
       { step("slow") { delay(50); ensure(false) { StockError.SoldOut } } },
@@ -92,7 +123,7 @@ class ParallelTest {
   fun `a block that cancels itself is a crash, not a missing result`() = runTest {
     for (policy in ParallelErrorPolicy.entries) {
       val run = useCase<_, Nothing, _>("Load", config = config) { items: List<Int> ->
-        parallel(items, policy) { item -> if (item == 2) currentCoroutineContext().cancel(); delay(1); item }
+        parallel(items, policy = policy) { item -> if (item == 2) currentCoroutineContext().cancel(); delay(1); item }
       }
 
       assertIs<Failure.Unexpected>(run(listOf(1, 2, 3)).leftOrNull(), "$policy")
