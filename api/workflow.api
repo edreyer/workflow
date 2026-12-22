@@ -91,6 +91,7 @@ public final class io/liquidsoftware/workflow/UseCaseBody : io/liquidsoftware/wo
 	public fun bindAll-vcjLgH4 (Ljava/util/List;)Ljava/util/List;
 	public fun invoke (Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
 	public fun invoke (Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun isTraced ()Z
 	public fun raise (Ljava/lang/Object;)Ljava/lang/Void;
 }
 
@@ -260,6 +261,7 @@ public final class io/liquidsoftware/workflow/pipeline/ResultScope : arrow/core/
 	public final fun getResult ()Lio/liquidsoftware/workflow/pipeline/WorkflowResult;
 	public fun invoke (Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
 	public fun invoke (Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun isTraced ()Z
 	public fun raise (Ljava/lang/Object;)Ljava/lang/Void;
 }
 
@@ -433,6 +435,7 @@ public final class io/liquidsoftware/workflow/pipeline/WorkflowStepScope : arrow
 	public final fun getContext ()Lio/liquidsoftware/workflow/UseCaseContext;
 	public fun invoke (Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
 	public fun invoke (Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun isTraced ()Z
 	public fun raise (Ljava/lang/Object;)Ljava/lang/Void;
 }
 
