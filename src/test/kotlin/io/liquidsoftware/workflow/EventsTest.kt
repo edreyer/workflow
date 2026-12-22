@@ -61,6 +61,26 @@ class EventsTest {
   }
 
   @Test
+  fun `events of an undo are delivered, also when a block around it fails later`() = runTest {
+    val run = useCase<_, Rejected, _>("PlaceOrder", config = useCaseConfig { onEvents { received += it } }) { _: Unit ->
+      recover({
+        undoOnFailure {
+          recover({
+            undoOnFailure {
+              step("reserve", undo = { emit(OrderPlaced(1)) }) { }
+              raise(Rejected)
+            }
+          }) { _: Rejected -> emit(OrderPlaced(2)) }
+          raise(Rejected)
+        }
+      }) { _: Rejected -> }
+    }
+
+    assertEquals(Either.Right(Unit), run(Unit))
+    assertEquals(listOf(listOf<Event>(OrderPlaced(1))), received)
+  }
+
+  @Test
   fun `a use case without events delivers nothing`() = runTest {
     val run = useCase<_, Nothing, _>("Quiet", config = useCaseConfig { onEvents { received += it } }) { _: Unit -> }
 
