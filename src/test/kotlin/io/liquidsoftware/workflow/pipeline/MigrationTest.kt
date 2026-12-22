@@ -6,8 +6,8 @@ import arrow.core.Either
 import arrow.core.raise.Raise
 import arrow.core.raise.context.ensure
 import arrow.core.raise.context.ensureNotNull
-import arrow.core.raise.ensure
-import arrow.core.raise.withError
+import arrow.core.raise.context.raise
+import arrow.core.raise.context.withError
 import io.liquidsoftware.workflow.Failure
 import io.liquidsoftware.workflow.Outcome
 import io.liquidsoftware.workflow.UseCase

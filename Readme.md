@@ -75,7 +75,7 @@ application { mainClass.set("MainKt") }
 **src/main/kotlin/Main.kt**
 
 ```kotlin
-import arrow.core.raise.ensure
+import arrow.core.raise.context.ensure
 import io.liquidsoftware.workflow.useCase
 
 data class Order(val books: Int)

@@ -64,6 +64,11 @@ public final class io/liquidsoftware/workflow/ParallelErrorPolicy : java/lang/En
 	public static fun values ()[Lio/liquidsoftware/workflow/ParallelErrorPolicy;
 }
 
+public final class io/liquidsoftware/workflow/RaiseKt {
+	public static final fun recover (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
+	public static final fun retry (Larrow/core/raise/Raise;Larrow/resilience/Schedule;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class io/liquidsoftware/workflow/StepRun {
 	public final fun getDuration-UwyO8pc ()J
 	public final fun getName ()Ljava/lang/String;
@@ -79,19 +84,6 @@ public abstract interface class io/liquidsoftware/workflow/UseCase {
 
 public final class io/liquidsoftware/workflow/UseCase$DefaultImpls {
 	public static fun invoke (Lio/liquidsoftware/workflow/UseCase;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-}
-
-public final class io/liquidsoftware/workflow/UseCaseBody : io/liquidsoftware/workflow/UseCaseScope, arrow/core/raise/Raise {
-	public fun bind (Larrow/core/Either;)Ljava/lang/Object;
-	public fun bind (Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
-	public fun bind (Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun bindAll (Ljava/lang/Iterable;)Ljava/util/List;
-	public fun bindAll (Ljava/util/Map;)Ljava/util/Map;
-	public fun bindAll-1TN0_VU (Ljava/util/Set;)Ljava/util/Set;
-	public fun bindAll-vcjLgH4 (Ljava/util/List;)Ljava/util/List;
-	public fun invoke (Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
-	public fun invoke (Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun raise (Ljava/lang/Object;)Ljava/lang/Void;
 }
 
 public final class io/liquidsoftware/workflow/UseCaseConfig {
@@ -133,14 +125,13 @@ public final class io/liquidsoftware/workflow/UseCaseContext$Companion {
 }
 
 public final class io/liquidsoftware/workflow/UseCaseKt {
-	public static final fun useCase (Ljava/lang/String;Lio/liquidsoftware/workflow/UseCaseConfig;Lkotlin/jvm/functions/Function3;)Lio/liquidsoftware/workflow/UseCase;
-	public static final fun useCase (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lio/liquidsoftware/workflow/UseCaseConfig;Lkotlin/jvm/functions/Function3;)Lio/liquidsoftware/workflow/UseCase;
-	public static synthetic fun useCase$default (Ljava/lang/String;Lio/liquidsoftware/workflow/UseCaseConfig;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)Lio/liquidsoftware/workflow/UseCase;
-	public static synthetic fun useCase$default (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lio/liquidsoftware/workflow/UseCaseConfig;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)Lio/liquidsoftware/workflow/UseCase;
+	public static final fun useCase (Ljava/lang/String;Lio/liquidsoftware/workflow/UseCaseConfig;Lkotlin/jvm/functions/Function4;)Lio/liquidsoftware/workflow/UseCase;
+	public static final fun useCase (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lio/liquidsoftware/workflow/UseCaseConfig;Lkotlin/jvm/functions/Function4;)Lio/liquidsoftware/workflow/UseCase;
+	public static synthetic fun useCase$default (Ljava/lang/String;Lio/liquidsoftware/workflow/UseCaseConfig;Lkotlin/jvm/functions/Function4;ILjava/lang/Object;)Lio/liquidsoftware/workflow/UseCase;
+	public static synthetic fun useCase$default (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lio/liquidsoftware/workflow/UseCaseConfig;Lkotlin/jvm/functions/Function4;ILjava/lang/Object;)Lio/liquidsoftware/workflow/UseCase;
 }
 
-public abstract class io/liquidsoftware/workflow/UseCaseScope {
-	public synthetic fun <init> (Lio/liquidsoftware/workflow/UseCaseRun;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+public final class io/liquidsoftware/workflow/UseCaseScope {
 	public final fun emit (Lio/liquidsoftware/workflow/Event;)V
 	public final fun getContext ()Lio/liquidsoftware/workflow/UseCaseContext;
 	public final fun launch-Kx4hsE0 (Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/jvm/functions/Function1;)V

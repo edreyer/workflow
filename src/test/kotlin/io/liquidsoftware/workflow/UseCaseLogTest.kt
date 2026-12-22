@@ -1,6 +1,7 @@
 package io.liquidsoftware.workflow
 
-import arrow.core.raise.ensure
+import arrow.core.raise.context.ensure
+import arrow.core.raise.context.raise
 import arrow.resilience.Schedule
 import arrow.resilience.retry
 import ch.qos.logback.classic.Level

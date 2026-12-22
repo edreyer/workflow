@@ -6,7 +6,7 @@ Breaking: imports change. [The upgrade guide](docs/migrations/0.14.0.md) has a c
 
 A simpler way to write use cases:
 
-- `useCase("PlaceOrder") { command -> ... }` now takes a block of ordinary Kotlin. `step("charge-card") { }` names a part of it for logs and summaries and returns its value, so use cases need no state classes, step objects or combinators. Reusable steps are extension functions on `UseCaseScope`. Arrow's `recover`, `retry`, `withError` and `either` work in and around steps.
+- `useCase("PlaceOrder") { command -> ... }` now takes a block of ordinary Kotlin. `step("charge-card") { }` names a part of it for logs and summaries and returns its value, so use cases need no state classes, step objects or combinators. Reusable steps are extension functions on `UseCaseScope`. Arrow's typed errors work in and around steps. Import them from `arrow.core.raise.context`, plus `recover` and `retry` from this library.
 - `parallel` runs two or three blocks, or one block for each item of a list, at the same time.
 - `step(name, undo = { })` undoes finished steps in reverse order when the use case later fails, crashes or is cancelled.
 - `launch(name, timeout) { }` starts work that the outcome doesn't depend on.

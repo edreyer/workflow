@@ -1,12 +1,15 @@
 package io.liquidsoftware.workflow
 
 import arrow.core.Either
+import arrow.core.NonEmptyList
 import arrow.core.raise.Raise
+import arrow.core.raise.context.bind
+import arrow.core.raise.context.either
+import arrow.core.raise.context.ensure
 import arrow.core.raise.context.raise
-import arrow.core.raise.either
-import arrow.core.raise.ensure
-import arrow.core.raise.recover
-import arrow.core.raise.withError
+import arrow.core.raise.context.withError
+import arrow.core.raise.context.zipOrAccumulate
+import arrow.core.raise.either as arrowEither
 import arrow.resilience.Schedule
 import arrow.resilience.retry
 import java.io.IOException
@@ -35,6 +38,7 @@ class UseCaseTest {
     data object EmptyOrder : OrderError
     data object SoldOut : OrderError
     data class PaymentFailed(val error: PaymentError) : OrderError
+    data class Several(val errors: List<OrderError>) : OrderError
   }
 
   private data class PaymentError(val attempt: Int)
@@ -152,6 +156,49 @@ class UseCaseTest {
 
     assertEquals(Either.Right(-1), run(0))
     assertEquals(List(4) { "check-quantity" to Outcome.Failed }, stepsOfLastRun())
+  }
+
+  @Test
+  fun `raise and bind go to the nearest handler, also when its error type is the use case's own`() = runTest {
+    val soldOut: Either<OrderError, Int> = Either.Left(OrderError.SoldOut)
+    fun paymentFailed(@Suppress("unused") error: OrderError): OrderError = OrderError.PaymentFailed(PaymentError(1))
+    val raises = useCase<Unit, OrderError, Int>("PlaceOrder") { withError(::paymentFailed) { raise(OrderError.SoldOut) } }
+    val binds = useCase<Unit, OrderError, Int>("PlaceOrder") { withError(::paymentFailed) { soldOut.bind() } }
+    val bindsInStep = useCase<Unit, OrderError, Int>("PlaceOrder") { withError(::paymentFailed) { step("charge-card") { soldOut.bind() } } }
+
+    val expected = Either.Left(Failure.Raised(OrderError.PaymentFailed(PaymentError(1))))
+    assertEquals(listOf(expected, expected, expected), listOf(raises, binds, bindsInStep).map { it(Unit) })
+  }
+
+  @Test
+  fun `errors can be collected into one error of the use case`() = runTest {
+    val emptyOrder: Either<OrderError, Int> = Either.Left(OrderError.EmptyOrder)
+    val soldOut: Either<OrderError, Int> = Either.Left(OrderError.SoldOut)
+    val run = useCase<Unit, OrderError, Int>("PlaceOrder") {
+      withError({ errors: NonEmptyList<OrderError> -> OrderError.Several(errors) }) {
+        zipOrAccumulate({ emptyOrder.bind() }, { soldOut.bind() }) { a, b -> a + b }
+      }
+    }
+
+    assertEquals(Either.Left(Failure.Raised(OrderError.Several(listOf(OrderError.EmptyOrder, OrderError.SoldOut)))), run(Unit))
+  }
+
+  @Test
+  fun `handlers nest in any order, and the nearest one gets the error`() = runTest {
+    var attempts = 0
+    val soldOut: Either<OrderError, Int> = Either.Left(OrderError.SoldOut)
+    fun paymentFailed(@Suppress("unused") error: OrderError): OrderError = OrderError.PaymentFailed(PaymentError(attempts))
+    val run = useCase<Unit, OrderError, OrderError>("PlaceOrder") {
+      recover({
+        retry(Schedule.recurs(2)) {
+          attempts++
+          withError(::paymentFailed) { arrowEither<OrderError, Int> { ensure(false) { OrderError.EmptyOrder }; 1 }.getOrNull() ?: soldOut.bind() }
+        }
+        OrderError.EmptyOrder
+      }) { error -> error }
+    }
+
+    assertEquals(Either.Right(OrderError.PaymentFailed(PaymentError(3))), run(Unit))
   }
 
   @Test

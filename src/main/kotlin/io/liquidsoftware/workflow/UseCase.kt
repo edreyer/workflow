@@ -32,8 +32,9 @@ public fun interface UseCase<in I, out E, out O> {
  * }
  * ```
  *
- * The block is an Arrow [Raise], so `ensure`, `raise` and `bind` stop the use case with an error of type [E]. A
- * thrown exception stops it with [Failure.Unexpected].
+ * The block has an Arrow [Raise] in its context, like a domain function that raises errors. So `ensure`, `raise` and
+ * `bind` from `arrow.core.raise.context` stop the use case with an error of type [E]. A thrown exception stops it with
+ * [Failure.Unexpected].
  *
  * @param name A stable name for logs and summaries. Do not include user or request data.
  * @param config Usually one [UseCaseConfig] shared by the application.
@@ -41,7 +42,7 @@ public fun interface UseCase<in I, out E, out O> {
 public fun <I, E, O> useCase(
   name: String,
   config: UseCaseConfig = UseCaseConfig.Default,
-  body: suspend UseCaseBody<E>.(input: I) -> O,
+  body: suspend context(Raise<E>) UseCaseScope.(input: I) -> O,
 ): UseCase<I, Failure<E>, O> = useCase(name, { it }, config, body)
 
 /**
@@ -57,9 +58,11 @@ public fun <I, E, R, O> useCase(
   name: String,
   errors: (Failure<E>) -> R,
   config: UseCaseConfig = UseCaseConfig.Default,
-  body: suspend UseCaseBody<E>.(input: I) -> O,
+  body: suspend context(Raise<E>) UseCaseScope.(input: I) -> O,
 ): UseCase<I, R, O> = UseCase { input, context ->
-  withCorrelationId(context) { UseCaseRun(name, config, context).execute<E, O> { body(input) }.mapLeft(errors) }
+  withCorrelationId(context) {
+    UseCaseRun(name, config, context).execute<E, O> { raise, scope -> body(raise, scope, input) }.mapLeft(errors)
+  }
 }
 
 /**
@@ -76,7 +79,7 @@ public fun <I, E, R, O> useCase(
  *
  * All functions are safe to call from coroutines you start yourself, as long as they finish before the block does.
  */
-public sealed class UseCaseScope(private val run: UseCaseRun) {
+public class UseCaseScope internal constructor(private val run: UseCaseRun) {
   /** The request metadata the caller passed. */
   public val context: UseCaseContext get() = run.context
 
@@ -172,14 +175,6 @@ public sealed class UseCaseScope(private val run: UseCaseRun) {
     run.fields.add(name to value)
   }
 }
-
-/**
- * The receiver of a [useCase] block: a [UseCaseScope] that is also an Arrow [Raise] for the use case's error type.
- *
- * Don't write extension functions on this class. Their errors would skip any `recover`, `retry` or `either` around the
- * call and always end the use case. [UseCaseScope] shows what to write instead.
- */
-public class UseCaseBody<in E> internal constructor(raise: Raise<E>, run: UseCaseRun) : UseCaseScope(run), Raise<E> by raise
 
 /** Controls what happens to parallel work when part of it fails. */
 public enum class ParallelErrorPolicy {
