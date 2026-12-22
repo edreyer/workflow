@@ -1,15 +1,19 @@
 package io.liquidsoftware.workflow
 
 import arrow.core.Either
+import arrow.core.raise.context.bind
 import arrow.core.raise.context.ensure
 import arrow.core.raise.context.raise
+import arrow.core.raise.context.withError
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 class UndoTest {
@@ -56,6 +60,16 @@ class UndoTest {
   }
 
   @Test
+  fun `a step that finishes although the caller gave up is undone`() = runTest {
+    val run = useCase<_, Nothing, _>("PlaceOrder", config = config) { _: Unit ->
+      step("charge-card", undo = { done += "refund $it" }) { withContext(NonCancellable) { delay(2.seconds) }; "ch-1" }
+    }
+
+    assertEquals(null, withTimeoutOrNull(1.seconds) { run(Unit) })
+    assertEquals(listOf("refund ch-1"), done)
+  }
+
+  @Test
   fun `an undo that fails does not stop the others or change the result`() = runTest {
     val run = useCase("PlaceOrder", config = config) { _: Unit ->
       step("one", undo = { done += "one" }) { }
@@ -72,6 +86,43 @@ class UndoTest {
       listOf(Outcome.Succeeded, Outcome.Failed, Outcome.Crashed, Outcome.Succeeded),
       summaries.single().steps.takeLast(4).map { it.outcome },
     )
+  }
+
+  @Test
+  fun `an undo's error is in the summary, also when the handler around its step is gone`() = runTest {
+    val refused: Either<OrderError, Unit> = Either.Left(OrderError.RefundRefused)
+    val run = useCase("PlaceOrder", config = config) { _: Unit ->
+      withError({ _: String -> OrderError.SoldOut }) {
+        step("raises", undo = { raise("card expired") }) { }
+        step("binds", undo = { refused.bind() }) { }
+        step("forgets-bind", undo = { refused }) { }
+      }
+      raise(OrderError.SoldOut)
+    }
+
+    assertEquals(Either.Left(Failure.Raised(OrderError.SoldOut)), run(Unit))
+    assertEquals(
+      mapOf(
+        "undo forgets-bind" to Failure.Raised(OrderError.RefundRefused),
+        "undo binds" to Failure.Raised(OrderError.RefundRefused),
+        "undo raises" to Failure.Raised("card expired"),
+      ),
+      summaries.single().steps.takeLast(3).associate { it.name to it.failure },
+    )
+  }
+
+  @Test
+  fun `a step that returns a Left failed, so it isn't undone`() = runTest {
+    val soldOut: Either<OrderError, Int> = Either.Left(OrderError.SoldOut)
+    val run = useCase("PlaceOrder", config = config) { _: Unit ->
+      step("charge-card", undo = { done += "never" }) { soldOut }
+      raise(OrderError.RefundRefused)
+    }
+
+    val _ = run(Unit)
+    assertEquals(emptyList(), done)
+    assertEquals(listOf("charge-card" to Outcome.Failed), summaries.single().steps.map { it.name to it.outcome })
+    assertEquals(Failure.Raised(OrderError.SoldOut), summaries.single().steps.single().failure)
   }
 
   @Test

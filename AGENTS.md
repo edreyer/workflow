@@ -133,15 +133,18 @@ In `io.liquidsoftware.workflow`:
 
 Rules that are easy to break:
 
-- `step`, `parallel` and `launch` take plain `suspend () -> A` blocks without a
-  receiver, and `UseCaseScope` has no error type and is not a `Raise`. That way an
-  error goes to the nearest `Raise`, and `recover`, `retry`, `withError` and
-  `either` work in and around steps. A `Raise` as a receiver would win over a
-  nearer one in the context, and errors would silently skip its handler.
+- `step` and `parallel` take plain `suspend () -> A` blocks without a receiver,
+  and `UseCaseScope` has no error type and is not a `Raise`. That way an error
+  goes to the nearest `Raise`, and `recover`, `retry`, `withError` and `either`
+  work in and around steps. A `Raise` as a receiver would win over a nearer one in
+  the context, and errors would silently skip its handler. `launch` blocks and
+  undos have a `Raise<Any?>` of their own, because the `Raise` around them can be
+  gone by the time they fail.
 - Every exception that the use case's own code doesn't handle reaches the ERROR
   log exactly once, also when the result doesn't show it: launched work, undos,
   listeners, and parallel blocks behind the first failure. Raised errors, and
-  exceptions that the code catches or retries, are the application's to report.
+  exceptions that the code catches or retries, are the application's to report. An
+  undo's raised error is logged too, by class name.
 - Logs and `toString` never hold user data that the application didn't add.
 - A use case that succeeded is never undone, and one that didn't always is.
 

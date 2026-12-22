@@ -19,15 +19,45 @@ public enum class Outcome {
   Cancelled,
 }
 
-/** One step that ran. [startedAt] is wall-clock time for display. [duration] comes from a monotonic clock. */
+/**
+ * One step that ran. [startedAt] is wall-clock time for display. [duration] comes from a monotonic clock.
+ *
+ * `toString` leaves out [failure], because it can hold user data.
+ */
 public class StepRun internal constructor(
   public val name: String,
+  /** The step that this one ran inside, whose [duration] includes this one's. `null` for most steps. */
+  public val parent: String?,
   public val outcome: Outcome,
   public val startedAt: Instant,
   public val duration: Duration,
+  failure: Failure<Any?>?,
+  private val thrown: Throwable?,
 ) {
-  override fun toString(): String = "StepRun(name=$name, outcome=$outcome, duration=$duration)"
+  /**
+   * The raised error or the exception that ended the step. `null` for an error that a handler outside the step
+   * received, such as [recover], [retry] or `withError`, because Arrow shows it only to the handler.
+   */
+  public var failure: Failure<Any?>? = failure
+    internal set
+
+  /** The class name of the raised error or the exception. */
+  public val errorType: String? get() = failure?.typeName
+
+  /** Coroutines can rethrow a copy of an exception, with the original as its cause. */
+  internal fun endedBy(exception: Throwable?): Boolean =
+    thrown != null && (thrown === exception || thrown === exception?.cause)
+
+  override fun toString(): String =
+    "StepRun(name=$name, outcome=$outcome, duration=$duration${errorType?.let { ", errorType=$it" }.orEmpty()})"
 }
+
+/** The class name of the raised error or the exception, which is safe to log. */
+internal val Failure<Any?>.typeName: String
+  get() = when (this) {
+    is Failure.Raised -> error?.let { it::class.simpleName } ?: "null"
+    is Failure.Unexpected -> cause::class.simpleName ?: "Throwable"
+  }
 
 /**
  * What one run of a use case did, for metrics, tracing or your own logging. Receive it with
@@ -48,7 +78,7 @@ public class UseCaseSummary internal constructor(
   public val failure: Failure<Any?>?,
   /** How many events the use case emitted. */
   public val eventsCount: Int,
-  /** Names of launched steps that failed or ran out of time. They never change the [outcome]. */
+  /** Names of launched steps that failed or ran out of time. They never change the [outcome]. [steps] has their errors. */
   public val launchedFailures: List<String>,
   /** The [UseCaseContext.CORRELATION_ID] the caller passed. */
   public val correlationId: String?,
@@ -56,12 +86,7 @@ public class UseCaseSummary internal constructor(
   public val logFields: Map<String, Any?>,
 ) {
   /** The class name of the raised error or the exception. */
-  public val errorType: String?
-    get() = when (failure) {
-      null -> null
-      is Failure.Raised -> failure.error?.let { it::class.simpleName } ?: "null"
-      is Failure.Unexpected -> failure.cause::class.simpleName ?: "Throwable"
-    }
+  public val errorType: String? get() = failure?.typeName
 
   override fun toString(): String = "UseCaseSummary(${builtInFields().entries.joinToString()})"
 

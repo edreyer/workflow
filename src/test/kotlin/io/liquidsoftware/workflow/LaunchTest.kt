@@ -1,7 +1,9 @@
 package io.liquidsoftware.workflow
 
 import arrow.core.Either
+import arrow.core.raise.context.bind
 import arrow.core.raise.context.ensure
+import arrow.core.raise.context.raise
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -27,7 +29,7 @@ class LaunchTest {
 
   @Test
   fun `launched work never changes the outcome, and its failures are in the summary`() = runTest {
-    val run = useCase("Notify", config = config) { _: Unit ->
+    val run = useCase<_, Nothing, _>("Notify", config = config) { _: Unit ->
       launch("raises") { delay(5); ensure(false) { Invalid } }
       launch("throws") { delay(6); error("bug") }
       launch("cancels-itself") { delay(7); currentCoroutineContext().cancel(); delay(1) }
@@ -50,6 +52,29 @@ class LaunchTest {
       ),
       outcomes(),
     )
+  }
+
+  @Test
+  fun `an error of launched work is in the summary, whichever type it has and wherever the work started`() = runTest {
+    val run = useCase<_, Nothing, _>("Notify", config = config) { _: Unit ->
+      launch("raises") { raise(Invalid) }
+      launch("binds") { Either.Left("no address").bind() }
+      launch("forgets-bind") { Either.Left(Invalid) }
+      recover({ launch("outlives-recover") { delay(5); raise(Invalid) }; "done" }) { _: Invalid -> "never" }
+    }
+
+    assertEquals(Either.Right("done"), run(Unit))
+    assertEquals(setOf("raises", "binds", "forgets-bind", "outlives-recover"), summaries.single().launchedFailures.toSet())
+    assertEquals(
+      mapOf(
+        "raises" to Failure.Raised(Invalid),
+        "binds" to Failure.Raised("no address"),
+        "forgets-bind" to Failure.Raised(Invalid),
+        "outlives-recover" to Failure.Raised(Invalid),
+      ),
+      summaries.single().steps.associate { it.name to it.failure },
+    )
+    assertEquals(setOf(Outcome.Failed), outcomes().values.toSet())
   }
 
   @Test

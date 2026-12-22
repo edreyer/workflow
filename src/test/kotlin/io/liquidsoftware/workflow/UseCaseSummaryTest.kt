@@ -12,11 +12,14 @@ import kotlin.test.assertIs
 import kotlin.test.assertSame
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 class UseCaseSummaryTest {
@@ -63,6 +66,50 @@ class UseCaseSummaryTest {
     assertEquals(listOf<String?>("Declined", "IllegalStateException", "Declined"), summaries.map { it.errorType })
     assertEquals(Failure.Raised(Declined("tok-1")), summaries[0].failure)
     assertSame(bug, assertIs<Failure.Unexpected>(summaries[1].failure).cause)
+  }
+
+  @Test
+  fun `each step has its error or exception, unless the use case's own code handled the error`() = runTest {
+    val bug = IllegalStateException("bug")
+    val run = useCase<_, Declined, _>("PlaceOrder", config = config) { _: Unit ->
+      recover({ step("handled") { raise(Declined("tok-1")) } }) { _: Declined -> }
+      try { step("caught") { check(false) { throw bug } } } catch (_: IllegalStateException) { }
+      step("fine") { }
+      step("outer") { step("charge-card") { raise(Declined("tok-2")) } }
+    }
+    val _ = run(Unit)
+
+    val steps = summaries.single().steps
+    assertEquals(listOf("handled", "caught", "fine", "charge-card", "outer"), steps.map { it.name })
+    assertEquals(
+      listOf(null, Failure.Unexpected(bug), null, Failure.Raised(Declined("tok-2")), Failure.Raised(Declined("tok-2"))),
+      steps.map { it.failure },
+    )
+    assertEquals(listOf(null, "IllegalStateException", null, "Declined", "Declined"), steps.map { it.errorType })
+  }
+
+  @Test
+  fun `a step knows the step it ran in`() = runTest {
+    val inner = useCase<_, Nothing, _>("PriceOrder", config = config) { _: Unit -> step("price-items") { } }
+    val run = useCase<_, Nothing, _>("PlaceOrder", config = config) { _: Unit ->
+      val _ = step("outer") {
+        parallel(listOf("one", "two")) { step(it) { step("inside-$it") { withContext(Dispatchers.Default) { delay(1) } } } }
+        launch("email") { step("render") { } }
+        step("price-order") { inner(Unit) }
+      }
+      step("last") { }
+    }
+    val _ = run(Unit)
+
+    val (priceOrder, placeOrder) = summaries
+    assertEquals(mapOf("price-items" to null), priceOrder.steps.associate { it.name to it.parent })
+    assertEquals(
+      mapOf(
+        "outer" to null, "one" to "outer", "two" to "outer", "inside-one" to "one", "inside-two" to "two",
+        "price-order" to "outer", "last" to null, "email" to null, "render" to "email",
+      ),
+      placeOrder.steps.associate { it.name to it.parent },
+    )
   }
 
   @Test
@@ -136,6 +183,7 @@ class UseCaseSummaryTest {
     assertContains(text, "stoppedAt=charge-card, errorType=Declined, launchedFailures=receipt")
     assertFalse("tok-1" in text || "alice" in text, text)
     assertEquals("StepRun(name=charge-card, outcome=Failed", summaries.single().steps.first().toString().substringBefore(", duration"))
+    assertEquals("Declined)", summaries.single().steps.first().toString().substringAfter("errorType="))
   }
 
   @Test
