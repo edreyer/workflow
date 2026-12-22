@@ -136,7 +136,7 @@ public final class io/liquidsoftware/workflow/UseCaseKt {
 }
 
 public final class io/liquidsoftware/workflow/UseCaseScope {
-	public final fun emit (Lio/liquidsoftware/workflow/Event;)V
+	public final fun emit (Lio/liquidsoftware/workflow/Event;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getContext ()Lio/liquidsoftware/workflow/UseCaseContext;
 	public final fun launch-Kx4hsE0 (Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/jvm/functions/Function3;)V
 	public static synthetic fun launch-Kx4hsE0$default (Lio/liquidsoftware/workflow/UseCaseScope;Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)V

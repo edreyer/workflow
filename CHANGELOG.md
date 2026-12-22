@@ -8,7 +8,7 @@ A simpler way to write use cases:
 
 - `useCase("PlaceOrder") { command -> ... }` now takes a block of ordinary Kotlin. `step("charge-card") { }` names a part of it for logs and summaries and returns its value, so use cases need no state classes, step objects or combinators. Reusable steps are extension functions on `UseCaseScope`. Arrow's typed errors work in and around steps. Import them from `arrow.core.raise.context`, plus `recover` and `retry` from this library.
 - `parallel` runs two or three blocks, or one block for each item of a list, at the same time. `concurrency` limits how many items run at once.
-- `step(name, undo = { })` undoes finished steps in reverse order when the use case later fails, crashes or is cancelled. `undoOnFailure { }` undoes the steps in its block as soon as the block fails, so that a fallback or a retry starts clean. `undoTimeout` in `useCaseConfig` limits how long each undo can take.
+- `step(name, undo = { })` undoes finished steps in reverse order when the use case later fails, crashes or is cancelled. `undoOnFailure { }` undoes the steps in its block and drops its events as soon as the block fails, so that a fallback or a retry starts clean. `undoTimeout` in `useCaseConfig` limits how long each undo can take.
 - `launch(name, timeout) { }` starts work that the outcome doesn't depend on. Launched work and undos can raise errors of any type, because the errors end only their own step.
 - `UseCaseSummary` tells `Succeeded`, `Failed`, `Crashed` and `Cancelled` apart, and listeners now hear about cancelled runs. `failure` holds the raised error or the exception, also for each step. A step inside another one names it as its `parent`.
 - `useCaseConfig { onEvents { } }` delivers the emitted events once a use case succeeds.
