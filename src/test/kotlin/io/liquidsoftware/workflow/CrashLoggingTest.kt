@@ -100,6 +100,33 @@ class CrashLoggingTest {
   }
 
   @Test
+  fun `a crash in a parallel branch is logged although another branch's failure is returned`() = runTest {
+    val declined = workflow<String, Unit, CardDeclined>("charge-card") { raise(CardDeclined(it)) }
+    val crashed = workflow<String, Unit, Nothing>("reserve-stock") { rejectCard(it) }
+    val alsoCrashed = workflow<String, Unit, Nothing>("load-customer") { rejectCard(it) }
+    val branches = listOf(
+      listOf(declined, crashed) to listOf("reserve-stock"),
+      listOf(crashed, declined) to listOf("reserve-stock"),
+      listOf(crashed, alsoCrashed) to listOf("load-customer", "reserve-stock"),
+    )
+
+    for ((steps, expected) in branches) {
+      logged.list.clear()
+      val joined = useCase<String, CardDeclined, Unit>("PlaceOrder") {
+        startWith { it }.parallelJoin(steps[0], steps[1]) { _, _ -> }.result { }
+      }
+      val _ = joined("tok-secret")
+      assertEquals(expected.map { "UseCase crashed name=PlaceOrder step=$it" }, logged.list.map { it.formattedMessage }.sorted())
+    }
+    logged.list.clear()
+    val sideEffects = useCase<String, CardDeclined, Unit>("PlaceOrder") {
+      startWith { it }.parallel(declined, crashed).result { }
+    }
+    val _ = sideEffects("tok-secret")
+    assertEquals(listOf("UseCase crashed name=PlaceOrder step=reserve-stock"), logged.list.map { it.formattedMessage })
+  }
+
+  @Test
   fun `an errors mapper that throws does not hide the crash`() = runTest {
     val run = useCase<String, CardDeclined, Nothing, Unit>("PlaceOrder", errors = { error("mapper bug") }) {
       startWith { it }.then("charge-card") { rejectCard(it) }.result { }

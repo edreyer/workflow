@@ -385,8 +385,6 @@ internal class PipelineRun(
   val recorder: ExecutionRecorder,
   var context: WorkflowContext,
   val launchTimeout: Duration?,
-  /** Reports an exception in launched work, which the use case's outcome doesn't show. */
-  val onLaunchedCrash: (stepId: String, cause: Throwable) -> Unit,
 ) {
   val events = mutableListOf<Event>()
   val launched = mutableListOf<LaunchedJob>()
@@ -509,7 +507,7 @@ private class LaunchStep(
   }
 
   private fun <A> Either<Failure<Any?>, A>.reportingCrash(run: PipelineRun): Either<Failure<Any?>, A> = onLeft { failure ->
-    if (failure is Failure.Unexpected) run.onLaunchedCrash(workflow.id, failure.cause)
+    if (failure is Failure.Unexpected) run.recorder.onHiddenCrash(workflow.id, failure.cause)
   }
 
   /** Records the timed-out run, which was cancelled before it could record itself. */
@@ -586,14 +584,12 @@ internal class UseCaseRunner<I, E, R, S, O>(
   private suspend fun runPipeline(input: I, context: WorkflowContext): Either<R, O> {
     val mark = TimeSource.Monotonic.markNow()
     logUseCaseStarted(name)
-    val recorder = ExecutionRecorder()
+    val recorder = ExecutionRecorder { stepId, cause -> logUseCaseCrash(config, name, stepId, cause) }
     var finalResult: WorkflowResult<Any?>? = null
     var runState: PipelineRun? = null
 
     val outcome: Either<Failure<Any?>, O> = coroutineScope {
-      val pipelineRun = PipelineRun(this, recorder, context, config.launchTimeout) { stepId, cause ->
-        logUseCaseCrash(config, name, stepId, cause)
-      }.also { runState = it }
+      val pipelineRun = PipelineRun(this, recorder, context, config.launchTimeout).also { runState = it }
       either {
         val pipeline = definition.pipeline
         var state = runBoundary { pipeline.start(this, input) }

@@ -497,7 +497,7 @@ java.sql.SQLException (message redacted)
     at com.example.UserRepository.save(UserRepository.kt:31)
 ```
 
-Its message is redacted unless you set `logExceptionMessages(true)`. A crash outside a step logs `step=none`. Raised errors and expired `thenLaunch` timeouts are not crashes.
+Its message is redacted unless you set `logExceptionMessages(true)`. A crash outside a step logs `step=none`. A crash in one parallel branch is logged even when the use case returns another branch's error. Raised errors and expired `thenLaunch` timeouts are not crashes.
 
 Keep names and step IDs stable and free of user data. Default logs omit input, state, event payloads, output and error messages.
 

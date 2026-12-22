@@ -167,6 +167,12 @@ internal suspend fun <I, E> runBranches(
   if (failed >= 0) {
     val error = (outcomes[failed] as Either.Left).value
     recorder.attribute(error, branchRecorders[failed].failedStepId(error))
+    outcomes.forEachIndexed { index, outcome ->
+      val hidden = (outcome as? Either.Left)?.value
+      if (index != failed && hidden is Failure.Unexpected) {
+        recorder.onHiddenCrash(branchRecorders[index].failedStepId(hidden) ?: workflows[index].id, hidden.cause)
+      }
+    }
     Either.Left(error)
   } else {
     Either.Right(outcomes.map { (it as Either.Right).value })
