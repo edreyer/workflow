@@ -151,7 +151,7 @@ A use case can also call another one, in a step: `priceOrder(command, context).b
 
 ## Do things at the same time
 
-`parallel` runs two or three blocks at once and returns their values. It also runs a block for each item of a list.
+`parallel` runs two or three blocks at once and returns their values. It also runs a block for each item of a list. Put the work inside steps, as here. Without a step, nothing about it is recorded, and an `Either` that you forget to `bind()` goes unnoticed.
 
 ```kotlin
 val (customer, price) = parallel(
