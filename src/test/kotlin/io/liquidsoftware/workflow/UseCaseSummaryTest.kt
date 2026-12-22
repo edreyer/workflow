@@ -3,6 +3,8 @@ package io.liquidsoftware.workflow
 import arrow.core.Either
 import arrow.core.raise.context.ensure
 import arrow.core.raise.context.raise
+import arrow.core.raise.context.withError
+import arrow.resilience.Schedule
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -12,6 +14,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertSame
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -69,23 +72,38 @@ class UseCaseSummaryTest {
   }
 
   @Test
-  fun `each step has its error or exception, unless the use case's own code handled the error`() = runTest {
+  fun `each step has its error or exception, also when the use case went on`() = runTest {
     val bug = IllegalStateException("bug")
+    var calls = 0
     val run = useCase<_, Declined, _>("PlaceOrder", config = config) { _: Unit ->
-      recover({ step("handled") { raise(Declined("tok-1")) } }) { _: Declined -> }
+      recover({ step("recovered") { step("inner") { raise(Declined("tok-1")) } } }) { _: Declined -> }
+      retry(Schedule.recurs(1)) { step("retried") { ensure(++calls > 1) { Declined("tok-2") } } }
       try { step("caught") { check(false) { throw bug } } } catch (_: IllegalStateException) { }
-      step("fine") { }
-      step("outer") { step("charge-card") { raise(Declined("tok-2")) } }
+      launch("launched") { step("send") { raise("bounced") } }
+      parallel(listOf("tok-3", "tok-4")) { step(it) { raise(Declined(it)) } }
     }
     val _ = run(Unit)
 
-    val steps = summaries.single().steps
-    assertEquals(listOf("handled", "caught", "fine", "charge-card", "outer"), steps.map { it.name })
     assertEquals(
-      listOf(null, Failure.Unexpected(bug), null, Failure.Raised(Declined("tok-2")), Failure.Raised(Declined("tok-2"))),
-      steps.map { it.failure },
+      listOf(
+        "inner" to Failure.Raised(Declined("tok-1")), "recovered" to Failure.Raised(Declined("tok-1")),
+        "retried" to Failure.Raised(Declined("tok-2")), "retried" to null,
+        "caught" to Failure.Unexpected(bug),
+        "tok-3" to Failure.Raised(Declined("tok-3")), "tok-4" to Failure.Raised(Declined("tok-4")),
+        "send" to Failure.Raised("bounced"), "launched" to Failure.Raised("bounced"),
+      ).sortedBy { it.first },
+      summaries.single().steps.map { it.name to it.failure }.sortedBy { it.first },
     )
-    assertEquals(listOf(null, "IllegalStateException", null, "Declined", "Declined"), steps.map { it.errorType })
+  }
+
+  @Test
+  fun `a step doesn't know an error that went to Arrow's own handlers`() = runTest {
+    val run = useCase<_, String, _>("PlaceOrder", config = config) { _: Unit ->
+      withError({ _: Declined -> "declined" }) { step("charge-card") { raise(Declined("tok-1")) } }
+    }
+
+    assertEquals(Either.Left(Failure.Raised("declined")), run(Unit))
+    assertEquals(listOf(Outcome.Failed to null), summaries.single().steps.map { it.outcome to it.failure })
   }
 
   @Test
@@ -170,14 +188,16 @@ class UseCaseSummaryTest {
   }
 
   @Test
-  fun `toString leaves out what can hold user data`() = runTest {
+  fun `toString and Arrow's exception leave out what can hold user data`() = runTest {
+    var trace = ""
     val run = useCase("PlaceOrder", config = config) { _: Unit ->
       logField("email", "alice@example.com")
       launch("receipt") { error("alice@example.com") }
-      step("charge-card") { raise(Declined("tok-1")) }
+      step("charge-card") { try { raise(Declined("tok-1")) } catch (ex: CancellationException) { trace = ex.stackTraceToString(); throw ex } }
     }
     val _ = run(Unit)
 
+    assertFalse("tok-1" in trace, trace)
     val text = summaries.single().toString()
     assertContains(text, "outcome=failed")
     assertContains(text, "stoppedAt=charge-card, errorType=Declined, launchedFailures=receipt")

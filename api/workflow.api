@@ -67,6 +67,7 @@ public final class io/liquidsoftware/workflow/ParallelErrorPolicy : java/lang/En
 public final class io/liquidsoftware/workflow/RaiseKt {
 	public static final fun recover (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
 	public static final fun retry (Larrow/core/raise/Raise;Larrow/resilience/Schedule;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun visibleToSteps (Larrow/core/raise/Raise;)Larrow/core/raise/Raise;
 }
 
 public final class io/liquidsoftware/workflow/StepRun {

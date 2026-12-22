@@ -2,7 +2,9 @@
 
 package io.liquidsoftware.workflow
 
+import arrow.core.raise.DelicateRaiseApi
 import arrow.core.raise.Raise
+import arrow.core.raise.RaiseCancellationException
 import arrow.resilience.Schedule
 import arrow.core.raise.recover as arrowRecover
 import arrow.resilience.retry as arrowRetry
@@ -19,7 +21,7 @@ import arrow.resilience.retry as arrowRetry
  */
 @IgnorableReturnValue
 public inline fun <E, A> recover(block: context(Raise<E>) () -> A, recover: (error: E) -> A): A =
-  arrowRecover({ block(this) }, recover)
+  arrowRecover({ block(visibleToSteps()) }, recover)
 
 /**
  * Runs [action] again when it raises an error, for as long as [schedule] says so. Then it raises the last error. This
@@ -32,4 +34,23 @@ public inline fun <E, A> recover(block: context(Raise<E>) () -> A, recover: (err
 @IgnorableReturnValue
 context(raise: Raise<E>)
 public suspend inline fun <E, A> retry(schedule: Schedule<E, *>, action: context(Raise<E>) () -> A): A =
-  raise.arrowRetry(schedule) { action(this) }
+  raise.arrowRetry(schedule) { action(visibleToSteps()) }
+
+/** Raises to this [Raise]. Arrow shows an error only to its handler, so this also attaches it for the steps in between. */
+@PublishedApi
+@OptIn(DelicateRaiseApi::class)
+internal fun <E> Raise<E>.visibleToSteps(): Raise<E> = object : Raise<E> {
+  override fun raise(r: E): Nothing = try {
+    this@visibleToSteps.raise(r)
+  } catch (ex: RaiseCancellationException) {
+    ex.addSuppressed(RaisedError(r))
+    throw ex
+  }
+}
+
+/** Carries a raised error on Arrow's exception. It has no message, because the error can hold user data. */
+private class RaisedError(val error: Any?) : Exception(null, null, false, false)
+
+/** The error behind Arrow's exception. `null` if it went to a handler of Arrow's own, such as `withError`. */
+internal fun Throwable.raisedError(): Failure.Raised<Any?>? =
+  suppressedExceptions.firstNotNullOfOrNull { it as? RaisedError }?.let { Failure.Raised(it.error) }
