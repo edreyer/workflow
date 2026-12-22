@@ -1,6 +1,8 @@
 package io.liquidsoftware.workflow
 
 import arrow.core.raise.ensure
+import arrow.resilience.Schedule
+import arrow.resilience.retry
 import ch.qos.logback.classic.Level
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.PatternLayout
@@ -103,6 +105,24 @@ class UseCaseLogTest {
     val _ = run("tok-secret")
 
     assertEquals(emptyList(), lines())
+  }
+
+  @Test
+  fun `an exception that the application catches or retries is not logged`() = runTest {
+    val steps = mutableListOf<StepRun>()
+    val run = useCase<_, Nothing, _>("PlaceOrder", config = useCaseConfig { onSummary { steps += it.steps } }) { token: String ->
+      var attempts = 0
+      Schedule.recurs<IllegalStateException>(1).retry { step("charge-card") { if (++attempts == 1) rejectCard(token) } }
+      try {
+        step("load-points") { rejectCard(token) }
+      } catch (_: IllegalStateException) {
+        0
+      }
+    }
+    val _ = run("tok-secret")
+
+    assertEquals(emptyList(), lines())
+    assertEquals(listOf(Outcome.Crashed, Outcome.Succeeded, Outcome.Crashed), steps.map { it.outcome })
   }
 
   @Test

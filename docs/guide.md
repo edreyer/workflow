@@ -234,7 +234,7 @@ java.sql.SQLException (message redacted)
     at com.example.Orders.save(Orders.kt:31)
 ```
 
-Exception messages can hold user data, so they are left out. If yours are safe, set `logExceptionMessages(true)` in the config. Exceptions that don't change the result, such as in launched work or an undo, are logged too. Errors you raise are not logged, because they are part of normal operation.
+Exception messages can hold user data, so they are left out. If yours are safe, set `logExceptionMessages(true)` in the config. Exceptions that don't change the result, such as in launched work or an undo, are logged too. Errors you raise are not logged, because they are part of normal operation. Neither are exceptions that your own code catches or retries. The summary still lists those steps as `Crashed`.
 
 **Every run** is logged at DEBUG:
 

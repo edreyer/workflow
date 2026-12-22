@@ -137,9 +137,10 @@ Rules that are easy to break:
   nearest `Raise`, and Arrow's `recover`, `retry`, `withError` and `either` work in
   and around steps. A reusable step takes `context(_: Raise<E>)` and extends
   `UseCaseScope`, never `UseCaseBody<E>`, whose errors would skip those.
-- Every exception reaches the ERROR log exactly once, also when the result
-  doesn't show it: launched work, undos, listeners, and parallel blocks behind
-  the first failure. Raised errors are the application's to report.
+- Every exception that the use case's own code doesn't handle reaches the ERROR
+  log exactly once, also when the result doesn't show it: launched work, undos,
+  listeners, and parallel blocks behind the first failure. Raised errors, and
+  exceptions that the code catches or retries, are the application's to report.
 - Logs and `toString` never hold user data that the application didn't add.
 - A use case that succeeded is never undone, and one that didn't always is.
 
