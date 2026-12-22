@@ -12,10 +12,11 @@ public class UseCaseConfig internal constructor(
   internal val summaryListeners: List<(UseCaseSummary) -> Unit> = emptyList(),
   internal val eventListeners: List<suspend (List<Event>) -> Unit> = emptyList(),
   internal val launchTimeout: Duration? = null,
+  internal val undoTimeout: Duration? = null,
   internal val logExceptionMessages: Boolean = false,
 ) {
   public companion object {
-    /** No listeners, no launch timeout, and no exception messages in the log. */
+    /** No listeners, no time limits, and no exception messages in the log. */
     public val Default: UseCaseConfig = UseCaseConfig()
   }
 }
@@ -40,6 +41,7 @@ public class UseCaseConfigBuilder internal constructor(base: UseCaseConfig) {
   private val summaryListeners = base.summaryListeners.toMutableList()
   private val eventListeners = base.eventListeners.toMutableList()
   private var launchTimeout = base.launchTimeout
+  private var undoTimeout = base.undoTimeout
   private var logExceptionMessages = base.logExceptionMessages
 
   /**
@@ -69,6 +71,17 @@ public class UseCaseConfigBuilder internal constructor(base: UseCaseConfig) {
   }
 
   /**
+   * Limits each undo of a [step][UseCaseScope.step]. There is no limit by default. The caller waits for undos even after
+   * it has given up, so one that hangs blocks it. An undo that runs out of time is logged, and the next one starts.
+   *
+   * Like every time limit in coroutines, this can't interrupt a blocking call. Give the client that makes it a timeout.
+   */
+  public fun undoTimeout(value: Duration) {
+    require(value.isPositive()) { "undoTimeout must be positive" }
+    undoTimeout = value
+  }
+
+  /**
    * Whether the log of a crash includes exception messages. They can hold user data, so by default the log shows
    * each exception's class and stack trace with its message redacted.
    */
@@ -77,5 +90,5 @@ public class UseCaseConfigBuilder internal constructor(base: UseCaseConfig) {
   }
 
   internal fun build(): UseCaseConfig =
-    UseCaseConfig(summaryListeners.toList(), eventListeners.toList(), launchTimeout, logExceptionMessages)
+    UseCaseConfig(summaryListeners.toList(), eventListeners.toList(), launchTimeout, undoTimeout, logExceptionMessages)
 }

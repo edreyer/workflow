@@ -277,6 +277,20 @@ object Undo {
     }
 }
 
+object Fallback {
+  fun placeOrder(stock: Stock) = useCase<_, OrderError, _>("PlaceOrder") { command: PlaceOrder ->
+    val status = recover({
+      undoOnFailure {
+        parallel(command.items) { item ->
+          step("reserve-stock", undo = { stock.release(it) }) { stock.reserve(item) }
+        }
+        "ready to ship"
+      }
+    }) { _: OrderError -> "back-ordered" }
+    status
+  }
+}
+
 // ---- docs/guide.md: see what happened -------------------------------------------------------
 
 object Observing {
@@ -384,6 +398,17 @@ class GuideTest {
     assertEquals(Either.Right(OrderDto("o-1", 3_000)), placeOrder(order))
     assertEquals(1, summaries.single().steps.count { it.name == "charge-card" })
     assertEquals(1, summaries.single().eventsCount)
+  }
+
+  @Test
+  fun `a back order leaves nothing reserved`() = runTest {
+    val items = listOf(Item("book", 1), Item("lamp", 1))
+    val (full, half) = Stock() to Stock(soldOut = setOf("lamp"))
+
+    assertEquals(Either.Right("ready to ship"), Fallback.placeOrder(full)(order.copy(items = items)))
+    assertEquals(listOf("book", "lamp"), full.reserved)
+    assertEquals(Either.Right("back-ordered"), Fallback.placeOrder(half)(order.copy(items = items)))
+    assertEquals(emptyList(), half.reserved)
   }
 
   @Test

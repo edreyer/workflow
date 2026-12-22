@@ -121,8 +121,9 @@ In `io.liquidsoftware.workflow`:
 
 - `UseCase.kt`: the whole API for writing a use case. `useCase(name) { input -> }`
   takes a block of ordinary Kotlin and returns a `UseCase<I, E, O>`.
-  The block's receiver, `UseCaseScope`, has `step`, `parallel`, `launch`, `emit`,
-  `logField` and `context`. The block's `Raise<E>` is a context parameter.
+  The block's receiver, `UseCaseScope`, has `step`, `undoOnFailure`, `parallel`,
+  `launch`, `emit`, `logField` and `context`. The block's `Raise<E>` is a context
+  parameter.
 - `Raise.kt`: Arrow's `recover` and `retry` for a `Raise` in the context. Drop them
   when `arrow.core.raise.context` has its own.
 - `UseCaseRun.kt`: one invocation. It records steps, runs undos, waits for

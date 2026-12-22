@@ -5,17 +5,23 @@ import arrow.core.raise.context.bind
 import arrow.core.raise.context.ensure
 import arrow.core.raise.context.raise
 import arrow.core.raise.context.withError
+import arrow.resilience.Schedule
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
+@OptIn(ExperimentalCoroutinesApi::class) // currentTime
 class UndoTest {
   private enum class OrderError { SoldOut, RefundRefused }
   private enum class Ending { Succeed, Raise, Crash, Hang }
@@ -137,6 +143,105 @@ class UndoTest {
     done.clear()
     val _ = run(false)
     assertEquals(listOf("handled", "release"), done)
+  }
+
+  @Test
+  fun `undoOnFailure undoes the steps of an attempt before the fallback runs`() = runTest {
+    val run = useCase<_, OrderError, _>("PlaceOrder", config = config) { problem: String ->
+      step("find-order", undo = { done += "forget order" }) { }
+      recover({
+        undoOnFailure {
+          parallel(listOf("a", "b")) { item -> step("reserve", undo = { done += "release $it" }) { item } }
+          step("outer") { step("hold", undo = { done += "drop hold" }) { } }
+          when (problem) {
+            "raise" -> raise(OrderError.SoldOut)
+            "left" -> Either.Left(OrderError.SoldOut)
+            else -> done += "attempt worked"
+          }
+        }
+      }) { _: OrderError -> done += "fallback" }
+      ensure(problem != "later") { OrderError.SoldOut }
+    }
+
+    val _ = run("raise")
+    assertEquals(listOf("drop hold", "release b", "release a", "fallback"), done)
+    assertEquals(Outcome.Succeeded, summaries.last().outcome)
+    done.clear()
+    val _ = run("left")
+    assertEquals(listOf("drop hold", "release b", "release a"), done)
+    done.clear()
+    val _ = run("none")
+    assertEquals(listOf("attempt worked"), done)
+    done.clear()
+    val _ = run("later")
+    assertEquals(listOf("attempt worked", "drop hold", "release b", "release a", "forget order"), done)
+  }
+
+  @Test
+  fun `undoOnFailure cleans up between attempts, after exceptions and for a caller that gives up`() = runTest {
+    var attempts = 0
+    val run = useCase<_, OrderError, _>("PlaceOrder", config = config) { problem: String ->
+      retry(Schedule.recurs<OrderError>(1)) {
+        attempts++
+        undoOnFailure {
+          step("reserve", undo = { delay(10); done += "release $it" }) { attempts }
+          when (problem) {
+            "raise" -> raise(OrderError.SoldOut)
+            "throw" -> error("bug")
+            else -> awaitCancellation()
+          }
+        }
+      }
+    }
+
+    assertEquals(Either.Left(Failure.Raised(OrderError.SoldOut)), run("raise"))
+    assertEquals(listOf("release 1", "release 2"), done)
+    done.clear()
+    assertIs<Failure.Unexpected>(run("throw").leftOrNull())
+    assertEquals(listOf("release 3"), done)
+    done.clear()
+    assertEquals(null, withTimeoutOrNull(1.seconds) { run("hang") })
+    assertEquals(listOf("release 4"), done)
+  }
+
+  @Test
+  fun `undoOnFailure can be nested and used at the same time`() = runTest {
+    val run = useCase<_, OrderError, _>("PlaceOrder", config = config) { _: Unit ->
+      undoOnFailure {
+        step("one", undo = { done += "undo one" }) { }
+        parallel(listOf("a", "b")) { item ->
+          recover({
+            undoOnFailure {
+              step("reserve", undo = { done += "release $it" }) { item }
+              delay(10)
+              ensure(item != "a") { OrderError.SoldOut }
+            }
+          }) { _: OrderError -> done += "without $item" }
+        }
+        raise(OrderError.SoldOut)
+      }
+    }
+
+    val _ = run(Unit)
+    assertEquals(listOf("release a", "without a", "release b", "undo one"), done)
+  }
+
+  @Test
+  fun `an undo that hangs is stopped at the config's time limit, and the others still run`() = runTest {
+    val run = useCase<_, OrderError, _>("PlaceOrder", config = useCaseConfig(config) { undoTimeout(5.seconds) }) { _: Unit ->
+      step("reserve-stock", undo = { delay(4.seconds); done += "release" }) { }
+      step("charge-card", undo = { awaitCancellation() }) { }
+      awaitCancellation()
+    }
+
+    assertEquals(null, withTimeoutOrNull(1.seconds) { run(Unit) })
+    assertEquals(10_000, currentTime)
+    assertEquals(listOf("release"), done)
+    assertEquals(
+      listOf("undo charge-card" to Outcome.Cancelled, "undo reserve-stock" to Outcome.Succeeded),
+      summaries.single().steps.takeLast(2).map { it.name to it.outcome },
+    )
+    val _ = assertFailsWith<IllegalArgumentException> { useCaseConfig { undoTimeout(Duration.ZERO) } }
   }
 
   @Test
