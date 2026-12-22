@@ -227,6 +227,20 @@ class UndoTest {
   }
 
   @Test
+  fun `the last step is undone first, also when it ran next to an undoOnFailure block`() = runTest {
+    val run = useCase<_, OrderError, _>("PlaceOrder", config = config) { _: Unit ->
+      val _ = parallel(
+        { undoOnFailure { step("first", undo = { done += "undo first" }) { }; delay(20) } },
+        { delay(10); step("second", undo = { done += "undo second" }) { } },
+      )
+      raise(OrderError.SoldOut)
+    }
+
+    val _ = run(Unit)
+    assertEquals(listOf("undo second", "undo first"), done)
+  }
+
+  @Test
   fun `an undo that hangs is stopped at the config's time limit, and the others still run`() = runTest {
     val run = useCase<_, OrderError, _>("PlaceOrder", config = useCaseConfig(config) { undoTimeout(5.seconds) }) { _: Unit ->
       step("reserve-stock", undo = { delay(4.seconds); done += "release" }) { }

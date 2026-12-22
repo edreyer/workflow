@@ -25,6 +25,8 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -230,6 +232,16 @@ class UseCaseTest {
   }
 
   @Test
+  fun `a step can emit to a flow around the use case`() = runTest {
+    val progress = flow {
+      val run = useCase<_, Nothing, _>("PlaceOrder") { _: Unit -> step("price-items") { step("price-item") { this@flow.emit("half") } } }
+      emit(run(Unit).isRight())
+    }
+
+    assertEquals(listOf("half", true), progress.toList())
+  }
+
+  @Test
   fun `a time limit in the body is an exception, or a null to handle`() = runTest {
     val run = useCase<_, Nothing, _>("LoadPrice", config = config) { _: Unit ->
       val fallback = withTimeoutOrNull(10.milliseconds) { step("ask-supplier") { awaitCancellation() } } ?: 5
@@ -258,7 +270,7 @@ class UseCaseTest {
     val config = useCaseConfig { onSummary { look() }; onEvents { look() } }
     val run = useCase("PriceOrder", errors = { _: Failure<OrderError> -> look() }, config = config) { quantity: Int ->
       look()
-      val _ = step("price-items") { withContext(Dispatchers.Default) { look(); emit(object : Event {}); priceOf(quantity) } }
+      undoOnFailure { step("price-items") { withContext(Dispatchers.Default) { look(); emit(object : Event {}); priceOf(quantity) } } }
       context[UseCaseContext.CORRELATION_ID]
     }
     val request = UseCaseContext.of(UseCaseContext.CORRELATION_ID to "req-1")
