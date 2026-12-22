@@ -30,6 +30,8 @@ fun placeOrder(catalog: Catalog, orders: Orders): UseCase<PlaceOrder, Failure<Or
 
 `step` runs its block and returns the block's value. The name shows up in logs and summaries, so give a step to each part that talks to another system or that you'd want to find in a log. Everything else can stay a plain line of code. Names are for humans and dashboards: keep them constant, and leave user data out.
 
+Every value stays in scope until the block ends. When only one step needs a value, such as a raw password, create it inside that step: `val hash = step("hash-password") { hasher.hash(RawPassword.from(command.password)) }`.
+
 Build each use case once, at startup, and call it like a function:
 
 ```kotlin
@@ -306,6 +308,20 @@ fun `a failed save refunds the charge`() = runTest {
   assertIs<Failure.Unexpected>(placeOrder(order).leftOrNull())
   assertEquals(emptyMap(), payments.charges)
   assertEquals("save-order", summaries.single().stoppedAt)
+}
+```
+
+To test a listener, give it to a use case that ends the way you want to check:
+
+```kotlin
+@Test
+fun `failures are counted by error type`() = runTest {
+  val metrics = FailureCounter()
+  val config = useCaseConfig { onSummary { metrics.record(it) } }
+  val soldOut = useCase<Unit, OrderError, Unit>("PlaceOrder", config = config) { raise(OrderError.OutOfStock("lamp")) }
+
+  val _ = soldOut(Unit)
+  assertEquals(mapOf("OutOfStock" to 1), metrics.failures)
 }
 ```
 

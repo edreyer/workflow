@@ -307,6 +307,13 @@ object Observing {
     placeOrder(command, UseCaseContext.of(UseCaseContext.CORRELATION_ID to requestId))
 }
 
+class FailureCounter : Observing.Metrics {
+  val failures = mutableMapOf<String, Int>()
+  override fun record(summary: UseCaseSummary) {
+    summary.errorType?.let { failures[it] = (failures[it] ?: 0) + 1 }
+  }
+}
+
 // ---- Tests ----------------------------------------------------------------------------------
 
 class GuideTest {
@@ -458,6 +465,16 @@ class PlaceOrderTest {
     assertIs<Failure.Unexpected>(placeOrder(order).leftOrNull())
     assertEquals(emptyMap(), payments.charges)
     assertEquals("save-order", summaries.single().stoppedAt)
+  }
+
+  @Test
+  fun `failures are counted by error type`() = runTest {
+    val metrics = FailureCounter()
+    val config = useCaseConfig { onSummary { metrics.record(it) } }
+    val soldOut = useCase<Unit, OrderError, Unit>("PlaceOrder", config = config) { raise(OrderError.OutOfStock("lamp")) }
+
+    val _ = soldOut(Unit)
+    assertEquals(mapOf("OutOfStock" to 1), metrics.failures)
   }
 
   @Test
