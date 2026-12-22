@@ -197,6 +197,7 @@ class UseCaseLogTest {
           val _ = parallel({ step("reserve-stock") { crashInCleanup() } }, { awaitCancellation() })
         }
         "body" -> step("reserve-stock") { crashInCleanup() }
+        "undoOnFailure" -> undoOnFailure { step("reserve-stock") { crashInCleanup() } }
         "launch" -> launch("reserve-stock") { crashInCleanup() }
       }
     }
@@ -204,7 +205,7 @@ class UseCaseLogTest {
 
     assertEquals(Failure.Raised(Declined("tok-secret")), run("sibling").leftOrNull())
     assertEquals(crash, lines())
-    for (where in listOf("parallel", "body", "launch")) {
+    for (where in listOf("parallel", "body", "undoOnFailure", "launch")) {
       logged.list.clear()
       assertNull(withTimeoutOrNull(1.seconds) { run(where) }, where)
       assertEquals(crash, lines(), where)
