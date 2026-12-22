@@ -42,11 +42,11 @@ private const val UNDO = "undo "
 
 /** Everything one invocation of a use case collects, and the code that ends it. */
 internal class UseCaseRun(private val name: String, val config: UseCaseConfig, val context: UseCaseContext) {
-  val events = SharedList<Event>()
   val fields = SharedList<Pair<String, Any?>>()
 
   private val steps = SharedList<StepRun>()
-  private val undos = SharedList<Undo>()
+  private val events = SharedList<InAttempt<Event>>()
+  private val undos = SharedList<InAttempt<suspend () -> Unit>>()
   private val launchedFailures = SharedList<String>()
   private val started = TimeSource.Monotonic.markNow()
   private lateinit var launched: CoroutineScope
@@ -184,8 +184,10 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
     }
   }
 
+  suspend fun emit(event: Event) = events.add(InAttempt(currentAttempt(), event))
+
   suspend fun undoLater(step: String, undo: suspend (Raise<Any?>) -> Any?) {
-    undos.add(Undo(currentAttempt()) {
+    undos.add(InAttempt(currentAttempt()) {
       try {
         when (val result = recordApart(UNDO + step, config.undoTimeout, undo)) {
           null -> log.error("UseCase undo timed out name={} step={}", name, step)
@@ -202,11 +204,16 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
   suspend fun <A> undoOnFailure(block: suspend () -> A): A {
     val attempt = Attempt(this, outer = currentAttempt())
     try {
-      return withElement(attempt, block).also { if (it is Either.Left<*>) undoAll(attempt) }
+      return withElement(attempt, block).also { if (it is Either.Left<*>) takeBack(attempt) }
     } catch (failure: Throwable) {
-      undoAll(attempt)
+      takeBack(attempt)
       throw failure
     }
+  }
+
+  private suspend fun takeBack(attempt: Attempt) {
+    val _ = events.take { it.isPartOf(attempt) }
+    undoAll(attempt)
   }
 
   fun launch(step: String, timeout: Duration?, block: suspend (Raise<Any?>) -> Any?) {
@@ -232,7 +239,7 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
     lastOrNull { it.outcome == Outcome.Cancelled && !it.name.startsWith(UNDO) }?.name
 
   private suspend fun undoAll(attempt: Attempt? = null) = withContext(NonCancellable) {
-    undos.take { attempt == null || it.isPartOf(attempt) }.asReversed().forEach { it.run() }
+    undos.take { attempt == null || it.isPartOf(attempt) }.asReversed().forEach { it.value() }
   }
 
   private fun finish(outcome: Outcome, failure: Failure<Any?>?) {
@@ -262,7 +269,7 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
 
   /** The work is done, so its events are delivered even if the caller has given up in the meantime. */
   private suspend fun deliverEvents() = withContext(NonCancellable) {
-    val emitted = events.snapshot()
+    val emitted = events.snapshot().map { it.value }
     if (emitted.isNotEmpty()) config.eventListeners.forEach { listener ->
       try {
         listener(emitted)
@@ -293,7 +300,8 @@ private class Attempt(val run: UseCaseRun, val outer: Attempt?) : AbstractCorout
   companion object Key : CoroutineContext.Key<Attempt>
 }
 
-private class Undo(val attempt: Attempt?, val run: suspend () -> Unit) {
+/** An event or an undo, and the innermost [Attempt] it came from. */
+private class InAttempt<T>(val attempt: Attempt?, val value: T) {
   fun isPartOf(other: Attempt): Boolean = generateSequence(attempt) { it.outer }.any { it === other }
 }
 

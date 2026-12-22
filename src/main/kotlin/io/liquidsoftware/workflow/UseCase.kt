@@ -116,8 +116,9 @@ public class UseCaseScope internal constructor(private val run: UseCaseRun, priv
   }
 
   /**
-   * Runs [block]. If it fails, undoes the steps it finished before the failure goes on, so a fallback or another
-   * attempt starts clean. If it succeeds, its steps are undone when the use case fails later, like any others.
+   * Runs [block]. If it fails, undoes the steps it finished and drops the events it emitted before the failure goes on,
+   * so a fallback or another attempt starts clean. If it succeeds, its steps are undone when the use case fails later,
+   * like any others.
    *
    * ```kotlin
    * recover({
@@ -128,8 +129,8 @@ public class UseCaseScope internal constructor(private val run: UseCaseRun, priv
    * }) { _: OrderError -> step("back-order") { suppliers.order(order) } }
    * ```
    *
-   * Steps inside [launch] don't belong to the block, and events it emitted stay recorded. The block has a coroutine
-   * context of its own, so it can't emit to a flow around it.
+   * What [launch] starts doesn't belong to the block. The block has a coroutine context of its own, so it can't emit to
+   * a flow around it.
    */
   @IgnorableReturnValue
   public suspend fun <A> undoOnFailure(block: suspend () -> A): A = run.undoOnFailure(block)
@@ -200,10 +201,11 @@ public class UseCaseScope internal constructor(private val run: UseCaseRun, priv
 
   /**
    * Records a domain event. [onEvents][UseCaseConfigBuilder.onEvents] receives every event once the use case
-   * succeeds. An event stays recorded even if its step fails and is retried, so emit it after the work it describes.
+   * succeeds. An event stays recorded even if its step fails and is retried, so emit it after the work it describes. Only
+   * an [undoOnFailure] block that fails takes its events with it.
    */
-  public fun emit(event: Event) {
-    run.events.add(event)
+  public suspend fun emit(event: Event) {
+    run.emit(event)
   }
 
   /**

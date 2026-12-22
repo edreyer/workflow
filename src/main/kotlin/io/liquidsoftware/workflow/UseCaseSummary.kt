@@ -76,7 +76,7 @@ public class UseCaseSummary internal constructor(
   public val stoppedAt: String?,
   /** The raised error or the exception itself. `null` unless the use case failed or crashed. */
   public val failure: Failure<Any?>?,
-  /** How many events the use case emitted. */
+  /** How many events the use case emitted, without those of [undoOnFailure][UseCaseScope.undoOnFailure] blocks that failed. */
   public val eventsCount: Int,
   /** Names of launched steps that failed or ran out of time. They never change the [outcome]. [steps] has their errors. */
   public val launchedFailures: List<String>,

@@ -240,7 +240,7 @@ For changes in one database, use [a transaction in one step](recipes/transaction
 emit(OrderPlaced(order.orderId, order.total))
 ```
 
-After the use case succeeds, `onEvents` in the config receives all of its events, in order. A use case that fails publishes nothing.
+After the use case succeeds, `onEvents` in the config receives all of its events, in order. A use case that fails publishes nothing. Neither does an `undoOnFailure` block that fails, even when the use case goes on and succeeds.
 
 ```kotlin
 fun appConfig(bus: EventBus, metrics: Metrics): UseCaseConfig = useCaseConfig {

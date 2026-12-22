@@ -2,11 +2,14 @@ package io.liquidsoftware.workflow
 
 import arrow.core.Either
 import arrow.core.raise.context.ensure
+import arrow.core.raise.context.raise
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 class EventsTest {
@@ -29,6 +32,32 @@ class EventsTest {
     assertEquals(emptyList(), received)
     assertEquals(Either.Right(Unit), run(1))
     assertEquals(listOf(listOf<Event>(OrderPlaced(1), OrderPlaced(2))), received)
+  }
+
+  @Test
+  fun `an undoOnFailure block that fails takes its events with it`() = runTest {
+    val summaries = mutableListOf<UseCaseSummary>()
+    val config = useCaseConfig { onEvents { received += it }; onSummary { summaries += it } }
+    val run = useCase<_, Rejected, _>("PlaceOrder", config = config) { _: Unit ->
+      emit(OrderPlaced(1))
+      val _ = parallel(
+        {
+          recover({
+            undoOnFailure {
+              step("reserve", undo = { emit(OrderPlaced(4)) }) { emit(OrderPlaced(2)) }
+              undoOnFailure { withContext(Dispatchers.Default) { emit(OrderPlaced(3)) } }
+              delay(20)
+              raise(Rejected)
+            }
+          }) { _: Rejected -> undoOnFailure { emit(OrderPlaced(5)) } }
+        },
+        { delay(10); emit(OrderPlaced(10)) },
+      )
+    }
+
+    assertEquals(Either.Right(Unit), run(Unit))
+    assertEquals(listOf(listOf<Event>(OrderPlaced(1), OrderPlaced(10), OrderPlaced(4), OrderPlaced(5))), received)
+    assertEquals(4, summaries.single().eventsCount)
   }
 
   @Test
