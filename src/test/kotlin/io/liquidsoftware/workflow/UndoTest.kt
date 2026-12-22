@@ -1,8 +1,8 @@
 package io.liquidsoftware.workflow
 
 import arrow.core.Either
-import arrow.core.raise.ensure
-import arrow.core.raise.recover
+import arrow.core.raise.context.ensure
+import arrow.core.raise.context.raise
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs

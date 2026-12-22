@@ -1,16 +1,15 @@
 package io.liquidsoftware.workflow.docs.guide
 
 import arrow.core.Either
+import arrow.core.NonEmptyList
 import arrow.core.raise.Raise
+import arrow.core.raise.context.either
+import arrow.core.raise.context.ensure
 import arrow.core.raise.context.ensureNotNull
 import arrow.core.raise.context.raise
 import arrow.core.raise.context.withError
-import arrow.core.raise.either
-import arrow.core.raise.ensure
-import arrow.core.raise.recover
-import arrow.core.raise.withError
+import arrow.core.raise.context.zipOrAccumulate
 import arrow.resilience.Schedule
-import arrow.resilience.retry
 import io.liquidsoftware.workflow.Event
 import io.liquidsoftware.workflow.Failure
 import io.liquidsoftware.workflow.Outcome
@@ -19,6 +18,8 @@ import io.liquidsoftware.workflow.UseCaseConfig
 import io.liquidsoftware.workflow.UseCaseContext
 import io.liquidsoftware.workflow.UseCaseScope
 import io.liquidsoftware.workflow.UseCaseSummary
+import io.liquidsoftware.workflow.recover
+import io.liquidsoftware.workflow.retry
 import io.liquidsoftware.workflow.useCase
 import io.liquidsoftware.workflow.useCaseConfig
 import kotlin.test.Test
@@ -182,6 +183,26 @@ object Errors {
     }
 }
 
+data class SignupForm(val email: String, val phone: String)
+data class Signup(val email: String, val phone: String)
+enum class Problem { NoEmail, NoPhone }
+sealed interface SignupError { data class Invalid(val problems: List<Problem>) : SignupError }
+
+object Collecting {
+  context(_: Raise<Problem>)
+  private fun validEmail(value: String): String = value.also { ensure('@' in it) { Problem.NoEmail } }
+
+  context(_: Raise<Problem>)
+  private fun validPhone(value: String): String = value.also { ensure(it.any(Char::isDigit)) { Problem.NoPhone } }
+
+  val signUp = useCase("SignUp") { form: SignupForm ->
+    val signup = withError({ problems: NonEmptyList<Problem> -> SignupError.Invalid(problems) }) {
+      zipOrAccumulate({ validEmail(form.email) }, { validPhone(form.phone) }, ::Signup)
+    }
+    signup
+  }
+}
+
 // ---- docs/guide.md: choices, loops and finishing early --------------------------------------
 
 object Choices {
@@ -231,10 +252,10 @@ object Undo {
     .and(Schedule.recurs(2))
     .doWhile { error, _ -> error == PaymentError.Unavailable }
 
-  context(errors: Raise<OrderError>)
+  context(_: Raise<OrderError>)
   suspend fun UseCaseScope.chargeCard(payments: Payments, command: PlaceOrder, total: Long): String =
     step("charge-card", undo = { chargeId -> payments.refund(chargeId) }) {
-      errors.withError(OrderError::PaymentFailed) {
+      withError(OrderError::PaymentFailed) {
         retry(whenUnavailable) {
           withTimeoutOrNull(2.seconds) { payments.charge(command.orderId, command.cardToken, total) }
             ?: raise(PaymentError.Unavailable)
@@ -320,6 +341,15 @@ class GuideTest {
     assertEquals(Either.Right(OrderDto("o-1-bob", 2_700)), placeOrder(order.copy(coupon = "TEN")))
     assertEquals(Either.Right(OrderDto("o-1-bob", 3_000)), placeOrder(order.copy(coupon = "OLD")))
     assertEquals(Either.Left(ApiError(404, "unknown-customer")), placeOrder(order.copy(customerId = "eve")))
+  }
+
+  @Test
+  fun `every problem in a form is reported`() = runTest {
+    assertEquals(Either.Right(Signup("a@b.c", "555")), Collecting.signUp(SignupForm("a@b.c", "555")))
+    assertEquals(
+      Either.Left(Failure.Raised(SignupError.Invalid(listOf(Problem.NoEmail, Problem.NoPhone)))),
+      Collecting.signUp(SignupForm("", "")),
+    )
   }
 
   @Test

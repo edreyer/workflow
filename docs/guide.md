@@ -59,7 +59,7 @@ sealed interface OrderError {
 }
 ```
 
-The use case block is an [Arrow `Raise`](https://arrow-kt.io/learn/typed-errors/working-with-typed-errors/). `raise(error)` stops the use case with that error. So do `ensure(condition) { error }`, `ensureNotNull(value) { error }`, and `bind()` on an `Either`. Domain functions raise errors too, by asking for a `Raise` in their context:
+The use case block can use [Arrow's typed errors](https://arrow-kt.io/learn/typed-errors/working-with-typed-errors/). `raise(error)` stops the use case with that error. So do `ensure(condition) { error }`, `ensureNotNull(value) { error }`, and `bind()` on an `Either`. Domain functions raise errors too, by asking for a `Raise` in their context:
 
 ```kotlin
 class Customers(private val known: Map<String, Customer>) {
@@ -70,7 +70,7 @@ class Customers(private val known: Map<String, Customer>) {
 
 If a function returns an `Either`, call `bind()` inside the step: `step("save-order") { orders.save(order).bind() }`. Without `bind()`, the error is just a value. The step counts as succeeded and the use case goes on.
 
-In functions that ask for a `Raise`, import `ensure`, `raise` and the others from `arrow.core.raise.context`. In a use case block, those and the ones from `arrow.core.raise` both work.
+The imports are the same in use cases and in your own functions. Take `raise`, `ensure`, `bind`, `withError` and the rest from `arrow.core.raise.context`. Take `recover` and `retry` from `io.liquidsoftware.workflow`, because Arrow doesn't have them there. The functions of the same names in `arrow.core.raise` are for code that extends `Raise`. Where one of them doesn't fit, the code doesn't compile.
 
 Callers get a `Failure<OrderError>`: either `Raised`, with your error, or `Unexpected`, with an exception. Pass a function as `errors` to turn it into what your callers understand. The compiler checks that it covers every case.
 
@@ -94,13 +94,21 @@ fun placeOrder(catalog: Catalog, customers: Customers): UseCase<PlaceOrder, ApiE
 
 Throw exceptions for bugs and outages only. They stop the use case too, and they are [logged for you](#see-what-happened-in-production).
 
-To handle an error inside the use case, use Arrow's `recover`. Here, a coupon that doesn't work gives no discount:
+To handle an error inside the use case, use `recover`. Here, a coupon that doesn't work gives no discount:
 
 ```kotlin
 val discount = recover({ step("apply-coupon") { catalog.discount(command.coupon.orEmpty(), price) } }) { _: OrderError -> 0L }
 ```
 
 `recover` leaves exceptions alone, so a bug never turns into a fallback. To handle an exception, catch its own type, such as `IOException`. `catch (e: Exception)` and `runCatching` also catch the errors you raise and the caller's cancellation, because both travel as exceptions.
+
+To report every problem at once, as a form needs, use Arrow's `zipOrAccumulate`. It runs all of its blocks and raises a list of their errors, which `withError` turns into one error of yours:
+
+```kotlin
+val signup = withError({ problems: NonEmptyList<Problem> -> SignupError.Invalid(problems) }) {
+  zipOrAccumulate({ validEmail(form.email) }, { validPhone(form.phone) }, ::Signup)
+}
+```
 
 When a use case raises no errors at all, the compiler can't tell what its error type is. Write `useCase<_, Nothing, _>("Name") { ... }`.
 
@@ -163,17 +171,17 @@ If it fails or runs out of time, the use case still succeeds, and the [summary](
 
 ## Limit, retry and undo
 
-Time limits come from coroutines and retries from Arrow. `undo` is part of `step`.
+Time limits come from coroutines, and retries use Arrow's schedules. `undo` is part of `step`.
 
 ```kotlin
 private val whenUnavailable = Schedule.exponential<PaymentError>(100.milliseconds)
   .and(Schedule.recurs(2))
   .doWhile { error, _ -> error == PaymentError.Unavailable }
 
-context(errors: Raise<OrderError>)
+context(_: Raise<OrderError>)
 suspend fun UseCaseScope.chargeCard(payments: Payments, command: PlaceOrder, total: Long): String =
   step("charge-card", undo = { chargeId -> payments.refund(chargeId) }) {
-    errors.withError(OrderError::PaymentFailed) {
+    withError(OrderError::PaymentFailed) {
       retry(whenUnavailable) {
         withTimeoutOrNull(2.seconds) { payments.charge(command.orderId, command.cardToken, total) }
           ?: raise(PaymentError.Unavailable)
@@ -184,7 +192,7 @@ suspend fun UseCaseScope.chargeCard(payments: Payments, command: PlaceOrder, tot
 
 **Time limits.** `withTimeoutOrNull` returns `null` when time is up, and `?: raise(...)` turns that into an error of yours. With `withTimeout`, it's an exception.
 
-**Retries.** `retry` runs its block again when the block raises an error and the schedule allows it. Around a step, each attempt is recorded. Inside a step, as here, the step is recorded once. A timeout doesn't tell you whether the payment went through, so pass a key that lets the provider recognize a repeated request, such as the order ID. To retry on an exception, name its type: `Schedule.recurs<IOException>(2).retry { ... }`. Arrow's `retry` needs a `Raise` as its receiver, which is why this function names its context parameter `errors` and calls `errors.withError`. In a use case block, plain `withError` does.
+**Retries.** `retry` runs its block again when the block raises an error and the schedule allows it. Around a step, each attempt is recorded. Inside a step, as here, the step is recorded once. A timeout doesn't tell you whether the payment went through, so pass a key that lets the provider recognize a repeated request, such as the order ID. To retry on an exception, use Arrow's other `retry`, from `arrow.resilience`, and name the exception's type: `Schedule.recurs<IOException>(2).retry { ... }`.
 
 **Undo.** When the use case fails, crashes or is cancelled after a step has succeeded, the step's `undo` runs with the value the step returned. Undos run one at a time, last step first. If one fails, that's logged and the others still run.
 

@@ -2,7 +2,7 @@ package io.liquidsoftware.workflow.docs.java
 
 import arrow.core.Either
 import arrow.core.getOrElse
-import arrow.core.raise.ensure
+import arrow.core.raise.context.ensure
 import io.liquidsoftware.workflow.Failure
 import io.liquidsoftware.workflow.UseCase
 import io.liquidsoftware.workflow.UseCaseContext

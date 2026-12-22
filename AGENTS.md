@@ -121,9 +121,10 @@ In `io.liquidsoftware.workflow`:
 
 - `UseCase.kt`: the whole API for writing a use case. `useCase(name) { input -> }`
   takes a block of ordinary Kotlin and returns a `UseCase<I, E, O>`.
-  `UseCaseScope` has `step`, `parallel`, `launch`, `emit`, `logField` and
-  `context`. The block's receiver, `UseCaseBody<E>`, is that plus an Arrow
-  `Raise<E>`.
+  The block's receiver, `UseCaseScope`, has `step`, `parallel`, `launch`, `emit`,
+  `logField` and `context`. The block's `Raise<E>` is a context parameter.
+- `Raise.kt`: Arrow's `recover` and `retry` for a `Raise` in the context. Drop them
+  when `arrow.core.raise.context` has its own.
 - `UseCaseRun.kt`: one invocation. It records steps, runs undos, waits for
   launched work, and turns the ending into an `Either`, a summary and logs.
 - `UseCaseConfig.kt`, `UseCaseSummary.kt`, `UseCaseContext.kt`, `Event.kt`,
@@ -133,10 +134,10 @@ In `io.liquidsoftware.workflow`:
 Rules that are easy to break:
 
 - `step`, `parallel` and `launch` take plain `suspend () -> A` blocks without a
-  receiver, and `UseCaseScope` has no error type. That way an error goes to the
-  nearest `Raise`, and Arrow's `recover`, `retry`, `withError` and `either` work in
-  and around steps. A reusable step takes `context(_: Raise<E>)` and extends
-  `UseCaseScope`, never `UseCaseBody<E>`, whose errors would skip those.
+  receiver, and `UseCaseScope` has no error type and is not a `Raise`. That way an
+  error goes to the nearest `Raise`, and `recover`, `retry`, `withError` and
+  `either` work in and around steps. A `Raise` as a receiver would win over a
+  nearer one in the context, and errors would silently skip its handler.
 - Every exception that the use case's own code doesn't handle reaches the ERROR
   log exactly once, also when the result doesn't show it: launched work, undos,
   listeners, and parallel blocks behind the first failure. Raised errors, and

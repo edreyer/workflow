@@ -4,6 +4,7 @@ package io.liquidsoftware.workflow
 
 import arrow.core.Either
 import arrow.core.raise.DelicateRaiseApi
+import arrow.core.raise.Raise
 import arrow.core.raise.RaiseCancellationException
 import arrow.core.raise.fold
 import kotlinx.coroutines.CancellationException
@@ -40,7 +41,7 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
   private lateinit var launched: CoroutineScope
   private var failedStep: String? = null
 
-  suspend fun <E, O> execute(body: suspend UseCaseBody<E>.() -> O): Either<Failure<E>, O> {
+  suspend fun <E, O> execute(body: suspend (Raise<E>, UseCaseScope) -> O): Either<Failure<E>, O> {
     log.debug("UseCase started name={}", name)
     val result: Either<Failure<E>, O> = try {
       fold<E, O, Either<Failure<E>, O>>(
@@ -50,7 +51,7 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
             // fold. The body's failure leaves that scope as a value, because an exception would cancel the work.
             coroutineScope {
               launched = this
-              runCatching { UseCaseBody(this@fold, this@UseCaseRun).body() }.onFailure { failure ->
+              runCatching { body(this@fold, UseCaseScope(this@UseCaseRun)) }.onFailure { failure ->
                 failedStep = stepBehind(failure)
                 // Once cancelled, this scope throws its own exception and drops what the body threw while cleaning up.
                 if (!isActive && failure !is CancellationException) logCrash(failedStep, failure)
