@@ -1,6 +1,4 @@
-@file:Suppress("DEPRECATION")
-
-package io.liquidsoftware.workflow.recipes.blocking
+package io.liquidsoftware.workflow.docs.java
 
 import arrow.core.Either
 import arrow.core.getOrElse
@@ -8,7 +6,7 @@ import arrow.core.raise.ensure
 import io.liquidsoftware.workflow.Failure
 import io.liquidsoftware.workflow.UseCase
 import io.liquidsoftware.workflow.UseCaseContext
-import io.liquidsoftware.workflow.pipeline.useCase
+import io.liquidsoftware.workflow.useCase
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
 import kotlin.test.Test
@@ -22,7 +20,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.future.future
 import kotlinx.coroutines.runBlocking
 
-// Recipe: docs/recipes/blocking-callers.md
+// Recipe: docs/recipes/java.md
 
 data class PlaceOrder(val orderId: String, val total: Long)
 data class OrderDto(val orderId: String)
@@ -40,12 +38,9 @@ fun toApiError(failure: Failure<OrderError>): ApiError = when (failure) {
 }
 
 val placeOrder: UseCase<PlaceOrder, ApiError, OrderDto> =
-  useCase("PlaceOrder", errors = ::toApiError) {
-    startWith { command ->
-      ensure(command.total > 0) { OrderError.EmptyOrder }
-      command
-    }
-      .result { command -> OrderDto(command.orderId) }
+  useCase("PlaceOrder", errors = ::toApiError) { command ->
+    ensure(command.total > 0) { OrderError.EmptyOrder }
+    OrderDto(command.orderId)
   }
 
 // ---- Blocking Kotlin callers ----------------------------------------------------------------
@@ -67,7 +62,7 @@ class OrderApi(private val useCase: UseCase<PlaceOrder, ApiError, OrderDto>) : A
   override fun close() = scope.cancel()
 }
 
-class BlockingCallersRecipeTest {
+class JavaRecipeTest {
   @Test
   fun `a blocking caller gets the Either back`() {
     assertEquals(Either.Right(OrderDto("o-1")), placeOrderBlocking(PlaceOrder("o-1", 100), "req-1"))

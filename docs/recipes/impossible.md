@@ -1,19 +1,10 @@
-# Validating input with impossible
+# Input validation
 
-> Not compiled: this recipe is checked by reading, not by the build. It is written
-> against [impossible](https://github.com/edreyer/impossible) 0.1.0
-> (`io.liquidsoftware:impossible`), a library of Kotlin domain types that can't hold
-> invalid values, built on the same Arrow `Raise` as this one.
+> Not compiled. Written for [impossible](https://github.com/edreyer/impossible) 0.1.0 (`io.liquidsoftware:impossible`), a library of Kotlin domain types that can't hold invalid values.
 
-`startWith` turns public input into the first state, and its block is an Arrow `Raise`
-for the pipeline's error type. That makes it the place to parse raw input into domain
-types: every step after it works with values that are already valid, and the compiler
-says so.
+Turn raw input into valid domain types in the first lines of a use case. Everything after that can rely on them. impossible uses the same Arrow `Raise` as Workflow, so the two fit together.
 
-## Single values
-
-impossible's factories raise their own typed errors. `withError` adapts them to the
-pipeline's error type, the way `mapError` adapts a step:
+## Stop at the first invalid value
 
 ```kotlin
 sealed interface OrderError {
@@ -21,20 +12,16 @@ sealed interface OrderError {
   data class InvalidQuantity(val error: PositiveInt.Error) : OrderError
 }
 
-startWith { command ->
+val placeOrder = useCase("PlaceOrder") { command: PlaceOrder ->
   val email = withError(OrderError::InvalidEmail) { Email.from(command.email) }
   val quantity = withError(OrderError::InvalidQuantity) { PositiveInt.from(command.quantity) }
-  Cart(email, quantity)
+  step("save-order") { orders.save(email, quantity) }
 }
 ```
 
-This stops at the first invalid field, like the rest of the pipeline.
+## Report every invalid field
 
-## Every invalid field at once
-
-For a form or an API request, report every invalid field together. Build the input
-with an impossible composite, whose `validate { }` block accumulates field errors with
-their paths, and wrap the whole list in one error case:
+For a form or an API request, collect all problems. `validate` does that, and `toProblemDetails()` turns them into an RFC 9457 response body with a pointer, a code and a message for each field.
 
 ```kotlin
 data class Signup(val email: Email, val name: NonBlankString, val seats: PositiveInt) {
@@ -54,38 +41,12 @@ sealed interface SignupError {
   data object EmailTaken : SignupError
 }
 
-val signup: UseCase<SignupRequest, ApiError, AccountDto> =
-  useCase("Signup", errors = ::toApiError) {
-    startWith { request ->
-      withError({ failures: NonEmptyList<FieldError<ValidationError>> -> SignupError.Invalid(failures.toProblemDetails()) }) {
-        Signup.from(request)
-      }
-    }
-      .then(createAccount)
-      .result { account -> account.toDto() }
+val signup = useCase("Signup", errors = ::toApiError) { request: SignupRequest ->
+  val signup = withError({ failures: NonEmptyList<FieldError<ValidationError>> -> SignupError.Invalid(failures.toProblemDetails()) }) {
+    Signup.from(request)
   }
-```
-
-`toProblemDetails()` turns the failures into RFC 9457 problem details, with a JSON
-pointer, a stable code, and a message for each field, so the `errors` mapper can return
-them to the client unchanged:
-
-```kotlin
-fun toApiError(failure: Failure<SignupError>): ApiError = when (failure) {
-  is Failure.Raised -> when (val error = failure.error) {
-    is SignupError.Invalid -> ApiError.Problem(error.problems)
-    SignupError.EmailTaken -> ApiError.Conflict("email-taken")
-  }
-  is Failure.Unexpected -> ApiError.Internal
+  step("create-account") { accounts.create(signup) } // raises EmailTaken
 }
 ```
 
-## Where each check belongs
-
-- **Shape and format** (is this an email, is the quantity positive): the domain types, in
-  `startWith`. They hold no I/O and need nothing but the input.
-- **Rules that need data** (is the email taken, is the product in stock): steps, which
-  get their services as dependencies and raise the pipeline's error type.
-
-Splitting them this way keeps `startWith` pure, and every step's input type documents
-which checks have already passed.
+Checks that need only the input, such as whether an email address is well formed, belong in the domain types. Checks that need data, such as whether the address is taken, belong in steps.

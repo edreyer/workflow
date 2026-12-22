@@ -15,7 +15,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlinx.coroutines.test.runTest
 
-/** Registration, use case delegation and context examples from docs/guide.md. */
+/** Registration, use case delegation and context examples. */
 class RegistrationExampleTest {
 
   interface UserRepository {

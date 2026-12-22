@@ -39,8 +39,8 @@ dependencies {
 
 tasks.test {
   useJUnitPlatform()
-  // RecipeSnippetsTest reads the recipe pages, so a docs-only change must rerun it.
-  inputs.dir("docs/recipes")
+  // DocSnippetsTest reads these pages, so a docs-only change must rerun it.
+  inputs.files("Readme.md", "docs/guide.md", fileTree("docs/recipes"))
   // CI passes -PtestJdk=17 to prove the published bytecode runs on it.
   providers.gradleProperty("testJdk").orNull?.let { jdk ->
     javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(jdk.toInt())) })

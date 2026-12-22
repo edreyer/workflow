@@ -1,100 +1,58 @@
 # Transactions
 
-> Not compiled: this recipe is checked by reading, not by the build. It targets Spring
-> Framework 6 or 7 and Exposed 1.x.
+> Not compiled. Written for Spring Framework 6 and 7 and Exposed 1.
 
-Put a database transaction inside the one step that writes, not around the whole use
-case.
+Put a database transaction inside the one step that writes, not around the use case.
 
-## Why not around the use case
+A transaction around the use case holds a connection while you wait for the payment provider. It also misses work: JDBC transactions belong to a thread, and a coroutine can move to another one. And it can't take back a payment or an email. Use [`undo`](../guide.md#limit-retry-and-undo) for those.
 
-A transaction that spans the use case looks tidy, `@Transactional` on the method that
-calls it, but it goes wrong in three ways:
-
-- **It holds a connection and its locks across everything else**: the payment call, the
-  retries and their backoff, the email. A slow gateway becomes a full connection pool.
-- **It doesn't reach every step.** JDBC transactions in Spring and Exposed are bound to
-  the thread. A coroutine can resume on another thread after it suspends, and parallel
-  branches and launched work run in coroutines of their own. Some writes would quietly
-  run outside the transaction.
-- **It can't roll back what matters.** A captured payment or a sent email stays done
-  when the database rolls back. The step that saves has to undo them itself when it
-  fails, and catch exceptions too: `recover` handles only raised errors.
-
-So: steps that talk to other systems run outside any transaction, and the step that
-persists the result owns a short one. When other systems must hear about the change,
-write an outbox row in that same transaction; see [Publishing domain events](domain-events.md).
-
-## Spring, blocking JDBC
+## Spring with JDBC
 
 ```kotlin
-fun saveOrder(tx: TransactionTemplate, orders: OrderRepository, outbox: OutboxRepository) =
-  workflow<PaidOrder, SavedOrder, OrderError>("save-order") { paid ->
-    val placed = OrderPlaced(paid.orderId, paid.total)
-    withContext(Dispatchers.IO) {
-      tx.executeWithoutResult {
-        orders.save(paid.toEntity())
-        outbox.append(placed)
-      }
+step("save-order") {
+  withContext(Dispatchers.IO) {
+    transactions.executeWithoutResult { // a TransactionTemplate
+      orders.save(order)
+      outbox.append(OrderPlaced(order.id, order.total))
     }
-    emit(placed)
-    SavedOrder(paid.orderId)
   }
+}
 ```
 
-`withContext(Dispatchers.IO)` keeps the blocking JDBC work, and the thread-bound
-transaction, on one thread for the duration of the block. `TransactionTemplate` makes
-the boundary visible where `@Transactional` on a `suspend` function would not work
-with a JDBC transaction manager.
+`withContext(Dispatchers.IO)` keeps the block on one thread, and off the threads that other coroutines need.
 
-## Spring, R2DBC
-
-With a reactive transaction manager the transaction lives in the coroutine context, so
-use `TransactionalOperator` in the step:
+## Spring with R2DBC
 
 ```kotlin
-fun saveOrder(tx: TransactionalOperator, orders: OrderRepository, outbox: OutboxRepository) =
-  workflow<PaidOrder, SavedOrder, OrderError>("save-order") { paid ->
-    val placed = OrderPlaced(paid.orderId, paid.total)
-    tx.executeAndAwait {
-      orders.save(paid.toEntity())
-      outbox.append(placed)
-    }
-    emit(placed)
-    SavedOrder(paid.orderId)
+step("save-order") {
+  transactions.executeAndAwait { // a TransactionalOperator
+    orders.save(order)
+    outbox.append(OrderPlaced(order.id, order.total))
   }
+}
 ```
 
 ## Exposed
 
-Exposed 1.x's `suspendTransaction` (from `org.jetbrains.exposed.v1.jdbc.transactions`)
-runs a JDBC transaction whose block can call `suspend` functions. Give it a dispatcher
-with `withContext`, since it takes none:
-
 ```kotlin
-fun saveOrder() = workflow<PaidOrder, SavedOrder, OrderError>("save-order") { paid ->
-  val placed = OrderPlaced(paid.orderId, paid.total)
+step("save-order") {
   withContext(Dispatchers.IO) {
     suspendTransaction {
-      Orders.insert { it[id] = paid.orderId; it[total] = paid.total }
-      Outbox.insert { it[eventType] = "OrderPlaced"; it[orderId] = placed.orderId }
+      Orders.insert { it[id] = order.id; it[total] = order.total }
+      Outbox.insert { it[type] = "OrderPlaced"; it[orderId] = order.id }
     }
   }
-  emit(placed)
-  SavedOrder(paid.orderId)
 }
 ```
 
-With the R2DBC driver, use `suspendTransaction` from `org.jetbrains.exposed.v1.r2dbc.transactions`
-instead, without `withContext`.
+`suspendTransaction` is in `org.jetbrains.exposed.v1.jdbc.transactions`. For R2DBC, use the one in `org.jetbrains.exposed.v1.r2dbc.transactions` without `withContext`.
 
-## Raising inside a transaction
+## Tell other systems
 
-Check what you can before you open the transaction, so it stays short. When a check has
-to run inside it, such as "this order number is not taken yet", `raise` works there too:
-Arrow raises by throwing a `CancellationException`, which Spring's templates and
-Exposed treat as a failure and roll back, and the use case then sees the typed error.
+[`onEvents`](../guide.md#publish-events) delivers events after the use case succeeds. If the process dies in between, they are lost. When another system must hear about every order, use an outbox, as above: save the message in the same transaction as the order, and let a separate job send saved messages. The job can send a message twice, so give each one an ID that receivers can recognize.
 
-Don't retry a step that opened a transaction unless the whole transaction is safe to
-repeat. `retry` re-runs the step from its input, so a transaction that committed before a
-later failure in the same step would commit twice.
+## Errors inside a transaction
+
+`raise` inside the transaction rolls it back, because Arrow raises by throwing. The use case then fails with your error as usual.
+
+Don't retry a step that commits and can fail afterwards. The second attempt would save everything again.
