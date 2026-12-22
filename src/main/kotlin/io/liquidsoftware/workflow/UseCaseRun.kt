@@ -23,12 +23,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.slf4j.LoggerFactory
 import org.slf4j.MDC
 import java.time.Instant
-import kotlin.coroutines.AbstractCoroutineContextElement
-import kotlin.coroutines.Continuation
-import kotlin.coroutines.CoroutineContext
-import kotlin.coroutines.intrinsics.startCoroutineUninterceptedOrReturn
-import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
-import kotlin.coroutines.jvm.internal.CoroutineStackFrame
 import kotlin.time.Duration
 import kotlin.time.TimeSource
 
@@ -99,15 +93,14 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
     return result
   }
 
-  suspend fun <A> record(step: String, block: suspend () -> A): A {
-    val parent = currentCoroutineContext()[CurrentStep]?.takeIf { it.run === this }?.name
+  suspend fun <A> record(step: String, parent: String?, block: suspend () -> A): A {
     val startedAt = Instant.now()
     val mark = TimeSource.Monotonic.markNow()
     var outcome = Outcome.Succeeded
     var failure: Failure<Any?>? = null
     var thrown: Throwable? = null
     try {
-      return withElement(CurrentStep(this, step), block).also { value ->
+      return block().also { value ->
         if (value is Either.Left<*>) {
           outcome = Outcome.Failed
           failure = Failure.Raised(value.value)
@@ -133,7 +126,7 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
    * Runs a step whose error can't reach the use case, because it is launched or an undo. The error becomes a value, for
    * [record] to see. The inner scope keeps a step that cancels its own job from ending the caller unreported.
    */
-  private suspend fun recordApart(step: String, block: suspend (Raise<Any?>) -> Any?): Either<Any?, Any?> = record(step) {
+  private suspend fun recordApart(step: String, block: suspend (Raise<Any?>) -> Any?): Either<Any?, Any?> = record(step, parent = null) {
     coroutineScope { either { block(this).also { if (it is Either.Left<*>) raise(it.value) } } }
   }
 
@@ -251,28 +244,6 @@ internal suspend fun <A> withCorrelationId(context: UseCaseContext, block: suspe
 /** Arrow raises an error by throwing this exception, which is how it differs from a crash. */
 @OptIn(DelicateRaiseApi::class)
 private fun Throwable.isRaised(): Boolean = this is RaiseCancellationException
-
-/** Tells a step which step of [run] it is inside. */
-private class CurrentStep(val run: UseCaseRun, val name: String) : AbstractCoroutineContextElement(CurrentStep) {
-  companion object Key : CoroutineContext.Key<CurrentStep>
-}
-
-/**
- * Runs [block] with [element] in its coroutine context. `withContext` would also give it a job of its own. That loses
- * the value of a step that finishes while the use case is being cancelled, and with it the step's undo.
- */
-private suspend fun <A> withElement(element: CoroutineContext.Element, block: suspend () -> A): A =
-  suspendCoroutineUninterceptedOrReturn { caller ->
-    block.startCoroutineUninterceptedOrReturn(ContinuationWithElement(caller, element))
-  }
-
-/** Coroutines follow the frames to restore thread-local values such as the MDC, so this can't be a plain [Continuation]. */
-private class ContinuationWithElement<A>(private val caller: Continuation<A>, element: CoroutineContext.Element) :
-  Continuation<A> by caller, CoroutineStackFrame {
-  override val context: CoroutineContext = caller.context + element
-  override val callerFrame: CoroutineStackFrame? get() = caller as? CoroutineStackFrame
-  override fun getStackTraceElement(): StackTraceElement? = null
-}
 
 /** A list that steps running at the same time can add to. */
 internal class SharedList<T> {

@@ -79,7 +79,7 @@ public fun <I, E, R, O> useCase(
  *
  * All functions are safe to call from coroutines you start yourself, as long as they finish before the block does.
  */
-public class UseCaseScope internal constructor(private val run: UseCaseRun) {
+public class UseCaseScope internal constructor(private val run: UseCaseRun, private val inside: String? = null) {
   /** The request metadata the caller passed. */
   public val context: UseCaseContext get() = run.context
 
@@ -90,7 +90,8 @@ public class UseCaseScope internal constructor(private val run: UseCaseRun) {
    *
    * @param name A stable name for logs and summaries. Do not include user or request data.
    */
-  public suspend fun <A> step(name: String, block: suspend () -> A): A = run.record(name, block)
+  public suspend fun <A> step(name: String, block: suspend UseCaseScope.() -> A): A =
+    run.record(name, parent = inside) { UseCaseScope(run, name).block() }
 
   /**
    * Runs [block] as a step that can be undone. If the use case later fails, crashes or is cancelled, [undo] runs with
@@ -106,9 +107,9 @@ public class UseCaseScope internal constructor(private val run: UseCaseRun) {
   public suspend fun <A> step(
     name: String,
     undo: suspend context(Raise<Any?>) (value: A) -> Any?,
-    block: suspend () -> A,
+    block: suspend UseCaseScope.() -> A,
   ): A {
-    val value = run.record(name, block)
+    val value = run.record(name, parent = inside) { UseCaseScope(run, name).block() }
     if (value !is Either.Left<*>) run.undoLater(name) { raise -> undo(raise, value) }
     return value
   }
@@ -161,9 +162,13 @@ public class UseCaseScope internal constructor(private val run: UseCaseRun) {
    * The use case returns only once launched work has finished, so give anything that talks to the network a [timeout]
    * here or a [launchTimeout][UseCaseConfigBuilder.launchTimeout] in the config.
    */
-  public fun <A> launch(name: String, timeout: Duration? = null, block: suspend context(Raise<Any?>) () -> A) {
+  public fun <A> launch(
+    name: String,
+    timeout: Duration? = null,
+    block: suspend context(Raise<Any?>) UseCaseScope.() -> A,
+  ) {
     require(timeout == null || timeout.isPositive()) { "timeout must be positive, was $timeout" }
-    run.launch(name, timeout ?: run.config.launchTimeout, block)
+    run.launch(name, timeout ?: run.config.launchTimeout) { raise -> block(raise, UseCaseScope(run, name)) }
   }
 
   /**
