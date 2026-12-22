@@ -129,8 +129,8 @@ public class UseCaseScope internal constructor(private val run: UseCaseRun, priv
    * }) { _: OrderError -> step("back-order") { suppliers.order(order) } }
    * ```
    *
-   * What [launch] starts doesn't belong to the block. The block has a coroutine context of its own, so it can't emit to
-   * a flow around it.
+   * What [launch] starts doesn't belong to the block, and events that an undo emits stay. The block has a coroutine
+   * context of its own, so it can't emit to a flow around it.
    */
   @IgnorableReturnValue
   public suspend fun <A> undoOnFailure(block: suspend () -> A): A = run.undoOnFailure(block)
