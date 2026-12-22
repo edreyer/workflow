@@ -1,10 +1,14 @@
-package io.liquidsoftware.workflow
+@file:Suppress("DEPRECATION")
+
+package io.liquidsoftware.workflow.pipeline
 
 import arrow.core.Either
 import arrow.core.raise.Raise
 import arrow.core.raise.ensure
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.test.runTest
+import io.liquidsoftware.workflow.BaseEvent
+import io.liquidsoftware.workflow.Failure
+import io.liquidsoftware.workflow.UseCase
+import io.liquidsoftware.workflow.UseCaseContext
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -12,6 +16,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.runTest
 
 /**
  * The order-processing example from the docs, kept compiling and passing.
@@ -164,7 +170,7 @@ class OrderProcessingExampleTest {
   fun `processes an order end to end`() = runTest {
     val orderId = UUID.randomUUID()
 
-    val context = WorkflowContext.of(WorkflowContext.CORRELATION_ID to "req-101")
+    val context = UseCaseContext.of(UseCaseContext.CORRELATION_ID to "req-101")
     val receipt = assertIs<Either.Right<OrderReceipt>>(processOrder(ProcessOrder(orderId, items, "tok"), context)).value
 
     assertEquals("TRACK-${orderId.toString().take(8)}", receipt.trackingNumber)
@@ -198,7 +204,7 @@ class OrderProcessingExampleTest {
 
   @Test
   fun `a declined payment stops checkout before shipment`() = runTest {
-    val context = WorkflowContext.of(WorkflowContext.CORRELATION_ID to "req-102")
+    val context = UseCaseContext.of(UseCaseContext.CORRELATION_ID to "req-102")
     val result = processOrder(ProcessOrder(UUID.randomUUID(), items, "declined"), context)
     assertEquals(Either.Left(ApiError(402, "payment-declined")), result)
     assertEquals(1, payments.attempts)

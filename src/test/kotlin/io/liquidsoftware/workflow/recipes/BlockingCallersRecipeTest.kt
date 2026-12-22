@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package io.liquidsoftware.workflow.recipes.blocking
 
 import arrow.core.Either
@@ -5,20 +7,20 @@ import arrow.core.getOrElse
 import arrow.core.raise.ensure
 import io.liquidsoftware.workflow.Failure
 import io.liquidsoftware.workflow.UseCase
-import io.liquidsoftware.workflow.WorkflowContext
-import io.liquidsoftware.workflow.useCase
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.future.future
-import kotlinx.coroutines.runBlocking
+import io.liquidsoftware.workflow.UseCaseContext
+import io.liquidsoftware.workflow.pipeline.useCase
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.future.future
+import kotlinx.coroutines.runBlocking
 
 // Recipe: docs/recipes/blocking-callers.md
 
@@ -49,7 +51,7 @@ val placeOrder: UseCase<PlaceOrder, ApiError, OrderDto> =
 // ---- Blocking Kotlin callers ----------------------------------------------------------------
 
 fun placeOrderBlocking(command: PlaceOrder, requestId: String): Either<ApiError, OrderDto> =
-  runBlocking { placeOrder(command, WorkflowContext.of(WorkflowContext.CORRELATION_ID to requestId)) }
+  runBlocking { placeOrder(command, UseCaseContext.of(UseCaseContext.CORRELATION_ID to requestId)) }
 
 // ---- Java callers ---------------------------------------------------------------------------
 

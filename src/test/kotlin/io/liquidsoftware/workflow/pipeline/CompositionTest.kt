@@ -1,11 +1,17 @@
-package io.liquidsoftware.workflow
+@file:Suppress("DEPRECATION")
+
+package io.liquidsoftware.workflow.pipeline
 
 import arrow.core.Either
-import kotlinx.coroutines.test.runTest
-import org.slf4j.MDC
+import io.liquidsoftware.workflow.BaseEvent
+import io.liquidsoftware.workflow.Failure
+import io.liquidsoftware.workflow.UseCase
+import io.liquidsoftware.workflow.UseCaseContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlinx.coroutines.test.runTest
+import org.slf4j.MDC
 
 class CompositionTest {
 
@@ -109,7 +115,7 @@ class CompositionTest {
         .result { it }
     }
 
-    assertEquals(Either.Right("corr-1"), seen(Order("o-1", 1), WorkflowContext.of(WorkflowContext.CORRELATION_ID to "corr-1")))
+    assertEquals(Either.Right("corr-1"), seen(Order("o-1", 1), UseCaseContext.of(UseCaseContext.CORRELATION_ID to "corr-1")))
     assertEquals(Either.Right(null), seen(Order("o-1", 1)))
     assertNull(MDC.get("correlationId"))
   }

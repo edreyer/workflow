@@ -1,6 +1,18 @@
-package io.liquidsoftware.workflow
+@file:Suppress("DEPRECATION")
+
+package io.liquidsoftware.workflow.pipeline
 
 import arrow.core.Either
+import io.liquidsoftware.workflow.BaseEvent
+import io.liquidsoftware.workflow.Event
+import io.liquidsoftware.workflow.Failure
+import io.liquidsoftware.workflow.UseCase
+import io.liquidsoftware.workflow.UseCaseContext
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -10,11 +22,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 
 class ThenLaunchTest {
 
@@ -108,25 +115,21 @@ class ThenLaunchTest {
     assertEquals(Either.Right(listOf("slow" to "thenLaunch timeout: slow", "own" to "ok")), useCase(Seed("x")))
   }
 
-  @Suppress("DEPRECATION") // Checks that LAUNCHED_FAILURES stays populated until it is removed.
   @Test
   fun `failures and timeouts are reported without failing the use case`() = runTest {
-    val useCase: UseCase<Seed, Failure<LaunchError>, Pair<List<Pair<String, String>>, List<String>>> = useCase("Test") {
+    val useCase: UseCase<Seed, Failure<LaunchError>, List<Pair<String, String>>> = useCase("Test") {
       startWith { it }
         .thenLaunch(sideEffect("ok"))
         .thenLaunch(failing("audit"))
         .thenLaunch(sideEffect("slow", delayMs = 200), timeout = 50.milliseconds)
         .awaitLaunched()
-        .result {
-          events.filterIsInstance<LaunchedFailureEvent>().map { it.workflowId to it.message } to
-            context[WorkflowContext.LAUNCHED_FAILURES].orEmpty()
-        }
+        .result { events.filterIsInstance<LaunchedFailureEvent>().map { it.workflowId to it.message } }
     }
 
-    val (failureEvents, failureMessages) = useCase(Seed("x")).getOrNull()!!
-
-    assertEquals(listOf("audit" to "LaunchError", "slow" to "thenLaunch timeout: slow"), failureEvents)
-    assertEquals(2, failureMessages.size)
+    assertEquals(
+      Either.Right(listOf("audit" to "LaunchError", "slow" to "thenLaunch timeout: slow")),
+      useCase(Seed("x")),
+    )
   }
 
   @Test

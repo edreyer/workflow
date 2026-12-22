@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package io.liquidsoftware.workflow.tutorial.ch09
 
 import arrow.core.Either
@@ -5,20 +7,20 @@ import arrow.core.raise.Raise
 import arrow.core.raise.context.ensure
 import io.liquidsoftware.workflow.Event
 import io.liquidsoftware.workflow.Failure
-import io.liquidsoftware.workflow.LaunchedFailureEvent
 import io.liquidsoftware.workflow.UseCase
-import io.liquidsoftware.workflow.UseCaseConfig
-import io.liquidsoftware.workflow.UseCaseSummary
-import io.liquidsoftware.workflow.Workflow
-import io.liquidsoftware.workflow.useCase
-import io.liquidsoftware.workflow.useCaseConfig
-import io.liquidsoftware.workflow.workflow
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.test.currentTime
-import kotlinx.coroutines.test.runTest
+import io.liquidsoftware.workflow.pipeline.LaunchedFailureEvent
+import io.liquidsoftware.workflow.pipeline.UseCaseConfig
+import io.liquidsoftware.workflow.pipeline.UseCaseSummary
+import io.liquidsoftware.workflow.pipeline.Workflow
+import io.liquidsoftware.workflow.pipeline.useCase
+import io.liquidsoftware.workflow.pipeline.useCaseConfig
+import io.liquidsoftware.workflow.pipeline.workflow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runTest
 
 // Tutorial chapter 9: docs/tutorial/09-launched-work.md
 

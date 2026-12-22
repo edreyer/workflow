@@ -1,13 +1,19 @@
-package io.liquidsoftware.workflow
+@file:Suppress("DEPRECATION")
+
+package io.liquidsoftware.workflow.pipeline
 
 import arrow.core.Either
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.test.runTest
+import io.liquidsoftware.workflow.BaseEvent
+import io.liquidsoftware.workflow.Failure
+import io.liquidsoftware.workflow.ParallelErrorPolicy
+import io.liquidsoftware.workflow.UseCase
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.runTest
 
 class ParallelJoinTest {
 

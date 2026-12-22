@@ -1,10 +1,13 @@
 @file:MustUseReturnValues
+@file:Suppress("DEPRECATION")
 
-package io.liquidsoftware.workflow
+package io.liquidsoftware.workflow.pipeline
 
-import org.slf4j.LoggerFactory
-import java.util.IdentityHashMap
+import io.liquidsoftware.workflow.Failure
+import io.liquidsoftware.workflow.UseCase
+import io.liquidsoftware.workflow.logCrash
 import kotlin.time.Duration
+import org.slf4j.LoggerFactory
 
 private val useCaseLogger = LoggerFactory.getLogger("io.liquidsoftware.workflow.UseCase")
 
@@ -63,6 +66,7 @@ public class UseCaseConfig private constructor(
  * val placeOrder = useCase("PlaceOrder", config = appConfig) { ... }
  * ```
  */
+@Deprecated(PIPELINE_DEPRECATED)
 public fun useCaseConfig(
   base: UseCaseConfig = UseCaseConfig.Default,
   configure: UseCaseConfigBuilder.() -> Unit,
@@ -229,27 +233,8 @@ private fun UseCaseConfig.renderOutcome(succeeded: Boolean): String {
 
 /** An exception is a bug or an outage, so it always reaches the log. Raised errors are the application's to report. */
 internal fun logUseCaseCrash(config: UseCaseConfig, useCaseName: String, stepId: String?, cause: Throwable) {
-  val shown = if (config.logExceptionMessages) cause else cause.withoutMessages()
-  useCaseLogger.error("UseCase crashed name={} step={}", useCaseName, stepId ?: "none", shown)
+  logCrash(useCaseName, stepId, cause, config.logExceptionMessages)
 }
-
-/** Stands in for an exception in logs, with the same stack trace, causes and suppressed exceptions. */
-private class RedactedException(original: Throwable) : RuntimeException("${original.javaClass.name} (message redacted)") {
-  init {
-    stackTrace = original.stackTrace
-  }
-
-  override fun fillInStackTrace(): Throwable = this
-  override fun toString(): String = message.orEmpty()
-}
-
-/** Exceptions can form a cycle, so each is copied once. */
-private fun Throwable.withoutMessages(seen: MutableMap<Throwable, Throwable> = IdentityHashMap()): Throwable =
-  seen[this] ?: RedactedException(this).also { copy ->
-    seen[this] = copy
-    cause?.let { val _ = copy.initCause(it.withoutMessages(seen)) }
-    suppressed.forEach { copy.addSuppressed(it.withoutMessages(seen)) }
-  }
 
 internal fun logUseCaseProjectionFailure(useCaseName: String, error: Throwable) {
   if (useCaseLogger.isDebugEnabled) {

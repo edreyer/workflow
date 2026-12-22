@@ -1,16 +1,23 @@
-package io.liquidsoftware.workflow
+@file:Suppress("DEPRECATION")
+
+package io.liquidsoftware.workflow.pipeline
 
 import arrow.core.Either
 import arrow.core.raise.Raise
 import arrow.core.raise.context.ensure
 import arrow.core.raise.ensureNotNull
+import io.liquidsoftware.workflow.BaseEvent
+import io.liquidsoftware.workflow.Event
+import io.liquidsoftware.workflow.Failure
+import io.liquidsoftware.workflow.UseCaseContext
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.test.runTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertIs
 
 class WorkflowTest {
 
@@ -54,14 +61,14 @@ class WorkflowTest {
   fun `lambda workflow can read context`() = runTest {
     val applyCoupon = workflow<Draft, String, OrderError>("apply-coupon") { draft ->
       val coupon = ensureNotNull(draft.coupon) { OrderError.CouponRequired }
-      "$coupon:${context[WorkflowContext.CORRELATION_ID]}"
+      "$coupon:${context[UseCaseContext.CORRELATION_ID]}"
     }
 
-    val result = applyCoupon(Draft(1, "TEN"), WorkflowContext.of(WorkflowContext.CORRELATION_ID to "corr-1"))
+    val result = applyCoupon(Draft(1, "TEN"), UseCaseContext.of(UseCaseContext.CORRELATION_ID to "corr-1"))
 
     val value = assertIs<Either.Right<WorkflowResult<String>>>(result).value
     assertEquals("TEN:corr-1", value.state)
-    assertEquals("corr-1", value.context[WorkflowContext.CORRELATION_ID])
+    assertEquals("corr-1", value.context[UseCaseContext.CORRELATION_ID])
   }
 
   @Test
@@ -105,5 +112,16 @@ class WorkflowTest {
 
     assertEquals("charge", adapted.id)
     assertEquals(Either.Left(Failure.Raised(OrderError.EmptyOrder)), adapted(Draft(1)))
+  }
+
+  @Test
+  fun `lastEvent finds the most recent event of a type`() {
+    data class Seen(val n: Int) : BaseEvent()
+    data class Other(val n: Int) : BaseEvent()
+
+    val events = listOf(Seen(1), Other(2), Seen(3))
+
+    assertEquals(Seen(3), events.lastEvent<Seen>())
+    assertNull(emptyList<Event>().lastEvent<Seen>())
   }
 }

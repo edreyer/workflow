@@ -1,4 +1,6 @@
-package io.liquidsoftware.workflow
+@file:Suppress("DEPRECATION")
+
+package io.liquidsoftware.workflow.pipeline
 
 import arrow.core.Either
 import ch.qos.logback.classic.Level
@@ -6,9 +8,8 @@ import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.PatternLayout
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.test.runTest
-import org.slf4j.LoggerFactory
+import io.liquidsoftware.workflow.Failure
+import io.liquidsoftware.workflow.UseCase
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -16,6 +17,9 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.test.runTest
+import org.slf4j.LoggerFactory
 
 /** An exception nobody expected always reaches the log, with its stack trace and without its message. */
 class CrashLoggingTest {

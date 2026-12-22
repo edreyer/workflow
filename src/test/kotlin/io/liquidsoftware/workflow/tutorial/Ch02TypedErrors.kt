@@ -1,14 +1,16 @@
+@file:Suppress("DEPRECATION")
+
 package io.liquidsoftware.workflow.tutorial.ch02
 
 import arrow.core.Either
 import arrow.core.raise.ensure
 import io.liquidsoftware.workflow.Failure
 import io.liquidsoftware.workflow.UseCase
-import io.liquidsoftware.workflow.useCase
-import kotlinx.coroutines.test.runTest
+import io.liquidsoftware.workflow.pipeline.useCase
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlinx.coroutines.test.runTest
 
 // Tutorial chapter 2: docs/tutorial/02-typed-errors.md
 

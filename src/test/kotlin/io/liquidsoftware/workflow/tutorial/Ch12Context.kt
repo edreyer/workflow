@@ -1,19 +1,21 @@
+@file:Suppress("DEPRECATION")
+
 package io.liquidsoftware.workflow.tutorial.ch12
 
 import arrow.core.Either
 import io.liquidsoftware.workflow.Failure
 import io.liquidsoftware.workflow.Key
 import io.liquidsoftware.workflow.UseCase
-import io.liquidsoftware.workflow.UseCaseSummary
-import io.liquidsoftware.workflow.Workflow
-import io.liquidsoftware.workflow.WorkflowContext
-import io.liquidsoftware.workflow.useCase
-import io.liquidsoftware.workflow.useCaseConfig
-import io.liquidsoftware.workflow.workflow
-import kotlinx.coroutines.test.runTest
-import org.slf4j.MDC
+import io.liquidsoftware.workflow.UseCaseContext
+import io.liquidsoftware.workflow.pipeline.UseCaseSummary
+import io.liquidsoftware.workflow.pipeline.Workflow
+import io.liquidsoftware.workflow.pipeline.useCase
+import io.liquidsoftware.workflow.pipeline.useCaseConfig
+import io.liquidsoftware.workflow.pipeline.workflow
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.test.runTest
+import org.slf4j.MDC
 
 // Tutorial chapter 12: docs/tutorial/12-context.md
 
@@ -54,8 +56,8 @@ class Ch12ContextTest {
   @Test
   fun `steps and predicates read the request context`() = runTest {
     val order = Order("o-1", 1_000)
-    val context = WorkflowContext.of(
-      WorkflowContext.CORRELATION_ID to "req-42",
+    val context = UseCaseContext.of(
+      UseCaseContext.CORRELATION_ID to "req-42",
       RequestKeys.TENANT to "wholesale",
       RequestKeys.FEATURES to setOf("gift-wrap"),
     )
@@ -73,7 +75,7 @@ class Ch12ContextTest {
     }
 
     val order = Order("o-1", 1)
-    assertEquals(Either.Right(order), traced(order, WorkflowContext.of(WorkflowContext.CORRELATION_ID to "req-7")))
+    assertEquals(Either.Right(order), traced(order, UseCaseContext.of(UseCaseContext.CORRELATION_ID to "req-7")))
 
     assertEquals("req-7", summaries.single().correlationId)
   }

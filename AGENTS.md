@@ -117,37 +117,37 @@ Tests use `kotlin("test")` on JUnit 5 with `kotlinx-coroutines-test`
 
 ### Architecture
 
-- `Workflow.kt`: `Workflow<I, O, E>`, a final class the library builds from an
-  id and a step lambda. Users never implement it: steps are functions, wired in
-  with `workflow(id) { }`, `guard(id) { }`, or inline `Pipeline.then(id) { }`,
-  and `mapError` adapts a step's error type. The lambda's scope,
-  `WorkflowStepScope<E>`, is an Arrow `Raise<E>` with `emit` and a read-only
-  `context`. Also defines `@WorkflowDsl`, step execution
-  (`runStep`), and the `ExecutionRecorder` that collects executions and
-  attributes failures to steps.
-- `UseCase.kt`: `useCase { startWith { } ... .result { } }`. `Pipeline<I, E, S>`
-  is an immutable typed chain (`then`, `thenIf`, `parallel`, `parallelJoin`,
-  `thenLaunch`, `awaitLaunched`), so a step that does not accept the current
-  state does not compile. Also holds the runner that executes a pipeline,
-  drains launched work, maps errors, and emits the summary.
-- `ParallelJoin.kt`: top-level `parallelJoin` for 2 to 8 branches,
-  `ParallelErrorPolicy` (`WaitAll`, `FailFast`), and `runBranches`.
-- `WorkflowDomain.kt`: `Event`, identity-based `Key<T>`, the immutable
-  `WorkflowContext`, `WorkflowResult`, `WorkflowExecution`, and the sealed
-  `Failure<E>` (`Raised`, `Unexpected`).
-- `UseCaseLogging.kt` and `UseCaseTelemetry.kt`: debug start and finish logs
-  that carry only safe metadata unless fields are added explicitly,
-  `UseCaseConfig` built with `useCaseConfig { }` and passed to `useCase`, and `UseCaseSummary` for `onSummary`
-  listeners. Error messages are redacted unless `withErrorMessages()` is
-  called.
+In `io.liquidsoftware.workflow`:
 
-Error types belong to the application and need no library supertype. A
-pipeline has one error type `E`; its steps raise `E`, a subtype, or `Nothing`.
-Internally everything runs under `Raise<Failure<Any?>>`: raised errors are
-wrapped once in `Failure.Raised`, and exceptions become `Failure.Unexpected`.
-The `errors` mapper receives the `Failure<E>`, so it can be exhaustive. The
-context is read-only; parallel branches and launched work merge back only their
-events.
+- `UseCase.kt`: the whole API for writing a use case. `useCase(name) { input -> }`
+  takes a block of ordinary Kotlin and returns a `UseCase<I, E, O>`.
+  `UseCaseScope` has `step`, `parallel`, `launch`, `emit`, `logField` and
+  `context`. The block's receiver, `UseCaseBody<E>`, is that plus an Arrow
+  `Raise<E>`.
+- `UseCaseRun.kt`: one invocation. It records steps, runs undos, waits for
+  launched work, and turns the ending into an `Either`, a summary and logs.
+- `UseCaseConfig.kt`, `UseCaseSummary.kt`, `UseCaseContext.kt`, `Event.kt`,
+  `Failure.kt`: the types their names say. `CrashLog.kt` logs exceptions with
+  their messages redacted.
+
+Rules that are easy to break:
+
+- `step`, `parallel` and `launch` take plain `suspend () -> A` blocks without a
+  receiver, and `UseCaseScope` has no error type. That way an error goes to the
+  nearest `Raise`, and Arrow's `recover`, `retry`, `withError` and `either` work in
+  and around steps. A reusable step takes `context(_: Raise<E>)` and extends
+  `UseCaseScope`, never `UseCaseBody<E>`, whose errors would skip those.
+- Every exception reaches the ERROR log exactly once, also when the result
+  doesn't show it: launched work, undos, listeners, and parallel blocks behind
+  the first failure. Raised errors are the application's to report.
+- Logs and `toString` never hold user data that the application didn't add.
+- A use case that succeeded is never undone, and one that didn't always is.
+
+Error types belong to the application and need no library supertype.
+
+`io.liquidsoftware.workflow.pipeline` holds the deprecated pipeline DSL
+(`startWith`, `then`, `result`, `workflow`) with its own config and summary. Fix
+bugs there, but add nothing. The release after 0.14 deletes it.
 
 Run `./scripts/check-quickstart.sh` to check the README's example and output
 against the published dependency. `OrderProcessingExampleTest.kt` and

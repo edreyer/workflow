@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package io.liquidsoftware.workflow.tutorial.ch08
 
 import arrow.core.Either
@@ -6,16 +8,16 @@ import io.liquidsoftware.workflow.Event
 import io.liquidsoftware.workflow.Failure
 import io.liquidsoftware.workflow.ParallelErrorPolicy
 import io.liquidsoftware.workflow.UseCase
-import io.liquidsoftware.workflow.Workflow
-import io.liquidsoftware.workflow.parallelJoin
-import io.liquidsoftware.workflow.invoke
-import io.liquidsoftware.workflow.useCase
-import io.liquidsoftware.workflow.workflow
+import io.liquidsoftware.workflow.pipeline.Workflow
+import io.liquidsoftware.workflow.pipeline.invoke
+import io.liquidsoftware.workflow.pipeline.parallelJoin
+import io.liquidsoftware.workflow.pipeline.useCase
+import io.liquidsoftware.workflow.pipeline.workflow
+import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
 
 // Tutorial chapter 8: docs/tutorial/08-parallel-steps.md
 

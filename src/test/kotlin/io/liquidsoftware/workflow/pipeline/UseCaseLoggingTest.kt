@@ -1,20 +1,26 @@
-package io.liquidsoftware.workflow
+@file:Suppress("DEPRECATION")
+
+package io.liquidsoftware.workflow.pipeline
 
 import arrow.core.Either
 import ch.qos.logback.classic.Level
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.async
-import kotlinx.coroutines.test.runTest
-import org.slf4j.LoggerFactory
+import io.liquidsoftware.workflow.BaseEvent
+import io.liquidsoftware.workflow.Failure
+import io.liquidsoftware.workflow.UseCase
+import io.liquidsoftware.workflow.UseCaseContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runTest
+import org.slf4j.LoggerFactory
 
 class UseCaseLoggingTest {
 
@@ -167,9 +173,9 @@ class UseCaseLoggingTest {
         }.result { it }
       }
 
-      val first = async { run(1, WorkflowContext.of(WorkflowContext.CORRELATION_ID to "first")) }
+      val first = async { run(1, UseCaseContext.of(UseCaseContext.CORRELATION_ID to "first")) }
       entered.await()
-      assertTrue(run(2, WorkflowContext.of(WorkflowContext.CORRELATION_ID to "second")).isLeft())
+      assertTrue(run(2, UseCaseContext.of(UseCaseContext.CORRELATION_ID to "second")).isLeft())
       resume.complete(Unit)
       assertEquals(Either.Right(1), first.await())
 

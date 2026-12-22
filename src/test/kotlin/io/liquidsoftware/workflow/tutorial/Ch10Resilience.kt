@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package io.liquidsoftware.workflow.tutorial.ch10
 
 import arrow.core.Either
@@ -6,20 +8,20 @@ import arrow.core.raise.context.raise
 import arrow.resilience.Schedule
 import io.liquidsoftware.workflow.Failure
 import io.liquidsoftware.workflow.UseCase
-import io.liquidsoftware.workflow.Workflow
-import io.liquidsoftware.workflow.recover
-import io.liquidsoftware.workflow.retry
-import io.liquidsoftware.workflow.timeout
-import io.liquidsoftware.workflow.useCase
-import io.liquidsoftware.workflow.workflow
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.test.runTest
+import io.liquidsoftware.workflow.pipeline.Workflow
+import io.liquidsoftware.workflow.pipeline.recover
+import io.liquidsoftware.workflow.pipeline.retry
+import io.liquidsoftware.workflow.pipeline.timeout
+import io.liquidsoftware.workflow.pipeline.useCase
+import io.liquidsoftware.workflow.pipeline.workflow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.runTest
 
 // Tutorial chapter 10: docs/tutorial/10-resilience.md
 

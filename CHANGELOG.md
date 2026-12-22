@@ -2,7 +2,21 @@
 
 ## 0.14.0 - Unreleased
 
-0.13.0 was never published, so its changes are part of this release. Review [the upgrade guide](docs/migrations/0.14.0.md) for changes to timeout handling, launched work, logging and compiler warnings.
+Breaking: imports change. [The upgrade guide](docs/migrations/0.14.0.md) has a command for that, and shows how to convert a use case. 0.13.0 was never published, so its changes are part of this release.
+
+A simpler way to write use cases:
+
+- `useCase("PlaceOrder") { command -> ... }` now takes a block of ordinary Kotlin. `step("charge-card") { }` names a part of it for logs and summaries and returns its value, so use cases need no state classes, step objects or combinators. Reusable steps are extension functions on `UseCaseScope`. Arrow's `recover`, `retry`, `withError` and `either` work in and around steps.
+- `parallel` runs two or three blocks, or one block for each item of a list, at the same time.
+- `step(name, undo = { })` undoes finished steps in reverse order when the use case later fails, crashes or is cancelled.
+- `launch(name, timeout) { }` starts work that the outcome doesn't depend on.
+- `UseCaseSummary` tells `Succeeded`, `Failed`, `Crashed` and `Cancelled` apart, and listeners now hear about cancelled runs. `failure` holds the raised error or the exception.
+- `useCaseConfig { onEvents { } }` delivers the emitted events once a use case succeeds.
+- `WorkflowContext` is renamed to `UseCaseContext`. The old name is deprecated.
+- The pipeline DSL (`startWith`, `then`, `result`, `workflow` and the rest) moved to `io.liquidsoftware.workflow.pipeline` and is deprecated. The next release removes it.
+- Removed `WorkflowContext.LAUNCHED_FAILURES`, deprecated since 0.11.
+
+Changes to existing pipelines:
 
 - Exceptions are now logged at ERROR with the step that threw and a stack trace, including exceptions in launched work. Before, they left no stack trace anywhere. Exception messages are redacted unless you set `logExceptionMessages(true)` in `useCaseConfig`.
 - Failed use cases now log `errorType` and, for step failures, `failedStep` in the default DEBUG finish log. Error messages remain redacted.

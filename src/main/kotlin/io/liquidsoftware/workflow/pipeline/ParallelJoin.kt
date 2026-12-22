@@ -1,9 +1,13 @@
 @file:MustUseReturnValues
+@file:Suppress("DEPRECATION")
 
-package io.liquidsoftware.workflow
+package io.liquidsoftware.workflow.pipeline
 
 import arrow.core.Either
 import arrow.core.getOrElse
+import io.liquidsoftware.workflow.Failure
+import io.liquidsoftware.workflow.ParallelErrorPolicy
+import io.liquidsoftware.workflow.UseCaseContext
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -12,24 +16,11 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.selects.select
 
 /**
- * Controls how parallel branches handle failures.
- */
-public enum class ParallelErrorPolicy {
-  /** Wait for every branch, then fail with the first error by parameter order. */
-  WaitAll,
-
-  /**
-   * Cancel the remaining branches on the first failure. Fails with the first error by parameter
-   * order among the branches that finished.
-   */
-  FailFast,
-}
-
-/**
  * Runs 2 workflows concurrently on the same input and merges their outputs with [merge].
  * The input is the receiver of [merge], so the merged state can keep fields of the input.
  */
 @Suppress("UNCHECKED_CAST")
+@Deprecated(PIPELINE_DEPRECATED)
 public fun <I, T1, T2, E, R> parallelJoin(
   a: Workflow<I, T1, E>,
   b: Workflow<I, T2, E>,
@@ -42,6 +33,7 @@ public fun <I, T1, T2, E, R> parallelJoin(
  * The input is the receiver of [merge], so the merged state can keep fields of the input.
  */
 @Suppress("UNCHECKED_CAST")
+@Deprecated(PIPELINE_DEPRECATED)
 public fun <I, T1, T2, T3, E, R> parallelJoin(
   a: Workflow<I, T1, E>,
   b: Workflow<I, T2, E>,
@@ -55,6 +47,7 @@ public fun <I, T1, T2, T3, E, R> parallelJoin(
  * The input is the receiver of [merge], so the merged state can keep fields of the input.
  */
 @Suppress("UNCHECKED_CAST")
+@Deprecated(PIPELINE_DEPRECATED)
 public fun <I, T1, T2, T3, T4, E, R> parallelJoin(
   a: Workflow<I, T1, E>,
   b: Workflow<I, T2, E>,
@@ -69,6 +62,7 @@ public fun <I, T1, T2, T3, T4, E, R> parallelJoin(
  * The input is the receiver of [merge], so the merged state can keep fields of the input.
  */
 @Suppress("UNCHECKED_CAST")
+@Deprecated(PIPELINE_DEPRECATED)
 public fun <I, T1, T2, T3, T4, T5, E, R> parallelJoin(
   a: Workflow<I, T1, E>,
   b: Workflow<I, T2, E>,
@@ -84,6 +78,7 @@ public fun <I, T1, T2, T3, T4, T5, E, R> parallelJoin(
  * The input is the receiver of [merge], so the merged state can keep fields of the input.
  */
 @Suppress("UNCHECKED_CAST")
+@Deprecated(PIPELINE_DEPRECATED)
 public fun <I, T1, T2, T3, T4, T5, T6, E, R> parallelJoin(
   a: Workflow<I, T1, E>,
   b: Workflow<I, T2, E>,
@@ -100,6 +95,7 @@ public fun <I, T1, T2, T3, T4, T5, T6, E, R> parallelJoin(
  * The input is the receiver of [merge], so the merged state can keep fields of the input.
  */
 @Suppress("UNCHECKED_CAST")
+@Deprecated(PIPELINE_DEPRECATED)
 public fun <I, T1, T2, T3, T4, T5, T6, T7, E, R> parallelJoin(
   a: Workflow<I, T1, E>,
   b: Workflow<I, T2, E>,
@@ -117,6 +113,7 @@ public fun <I, T1, T2, T3, T4, T5, T6, T7, E, R> parallelJoin(
  * The input is the receiver of [merge], so the merged state can keep fields of the input.
  */
 @Suppress("UNCHECKED_CAST")
+@Deprecated(PIPELINE_DEPRECATED)
 public fun <I, T1, T2, T3, T4, T5, T6, T7, T8, E, R> parallelJoin(
   a: Workflow<I, T1, E>,
   b: Workflow<I, T2, E>,
@@ -148,7 +145,7 @@ private fun <I, E, R> parallelJoinOf(
 internal suspend fun <I, E> runBranches(
   workflows: List<Workflow<I, Any?, E>>,
   input: I,
-  context: WorkflowContext,
+  context: UseCaseContext,
   recorder: ExecutionRecorder,
   policy: ParallelErrorPolicy,
   absorb: (WorkflowResult<Any?>) -> Unit,

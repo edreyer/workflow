@@ -1,12 +1,14 @@
+@file:Suppress("DEPRECATION")
+
 package io.liquidsoftware.workflow.tutorial.ch01
 
 import arrow.core.Either
 import io.liquidsoftware.workflow.Failure
 import io.liquidsoftware.workflow.UseCase
-import io.liquidsoftware.workflow.useCase
-import kotlinx.coroutines.test.runTest
+import io.liquidsoftware.workflow.pipeline.useCase
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.test.runTest
 
 // Tutorial chapter 1: docs/tutorial/01-first-use-case.md
 

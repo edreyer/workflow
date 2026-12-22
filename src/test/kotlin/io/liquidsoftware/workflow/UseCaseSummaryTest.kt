@@ -1,216 +1,150 @@
 package io.liquidsoftware.workflow
 
 import arrow.core.Either
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.test.runTest
+import arrow.core.raise.ensure
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertSame
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 
 class UseCaseSummaryTest {
-
-  data class Input(val value: Int)
-  data class Done(val value: Int) : BaseEvent()
+  private data class Declined(val cardToken: String)
 
   private val summaries = mutableListOf<UseCaseSummary>()
-
   private val config = useCaseConfig { onSummary { summaries += it } }
 
-  sealed interface TestError {
-    data class Negative(val value: Int) : TestError
-    data class Down(val reason: String) : TestError
-    data object Shared : TestError
-  }
-
-  private val step = workflow<Input, Input, Nothing>("step") { emit(Done(it.value)); it }
-  private val rejectNegative = workflow<Input, Input, TestError>("reject-negative") { input ->
-    if (input.value < 0) raise(TestError.Negative(input.value))
-    input
-  }
-
-  private val useCase: UseCase<Input, Failure<TestError>, Int> = useCase(name = "Summarized", config = config) {
-    startWith { it }
-      .then(step)
-      .then(rejectNegative)
-      .result { it.value }
-  }
-
   @Test
-  fun `success summary carries executions, events and correlation id`() = runTest {
-    val _ = useCase(Input(1), WorkflowContext.of(WorkflowContext.CORRELATION_ID to "corr-1"))
+  fun `describes a success`() = runBlocking {
+    val run = useCase<_, Nothing, _>("PlaceOrder", config = config) { _: Unit ->
+      logField("items", 3)
+      step("charge-card") { Thread.sleep(20) }
+      emit(object : Event {})
+    }
+    val _ = run(Unit, UseCaseContext.of(UseCaseContext.CORRELATION_ID to "req-1"))
 
     val summary = summaries.single()
-    assertTrue(summary.succeeded)
-    assertEquals("Summarized", summary.useCaseName)
+    assertEquals("PlaceOrder", summary.useCaseName)
+    assertEquals(Outcome.Succeeded, summary.outcome)
+    assertEquals(null, summary.failure)
+    assertEquals(null, summary.errorType)
+    assertEquals(null, summary.stoppedAt)
     assertEquals(1, summary.eventsCount)
-    assertEquals(listOf("step", "reject-negative"), summary.executions.map { it.workflowId })
-    assertEquals("corr-1", summary.correlationId)
-    assertNull(summary.rootError)
+    assertEquals("req-1", summary.correlationId)
+    assertEquals(mapOf<String, Any?>("items" to 3), summary.logFields)
+    assertEquals(true, summary.steps.single().duration in 20.milliseconds..summary.duration)
   }
 
   @Test
-  fun `failure summary names the failing step and redacts the message by default`() = runTest {
-    val _ = useCase(Input(-5), WorkflowContext.of(WorkflowContext.CORRELATION_ID to "corr-2"))
+  fun `describes a raised error, an exception and a failure outside any step`() = runTest {
+    val bug = IllegalStateException("bug")
+    val run = useCase("PlaceOrder", config = config) { problem: String ->
+      step("first") { }
+      if (problem == "outside") raise(Declined("tok-1"))
+      step("charge-card") { if (problem == "raise") raise(Declined("tok-1")) else throw bug }
+    }
+    for (problem in listOf("raise", "throw", "outside")) {
+      val _ = run(problem)
+    }
 
-    val summary = summaries.single()
-    assertEquals(false, summary.succeeded)
-    assertEquals(RootErrorInfo("Negative", false, null, "reject-negative"), summary.rootError)
-    assertEquals("corr-2", summary.correlationId)
-    assertTrue("-5" !in summary.toString())
-    assertEquals("Negative(value=-5)", summary.withErrorMessages().rootError?.message)
+    assertEquals(listOf(Outcome.Failed, Outcome.Crashed, Outcome.Failed), summaries.map { it.outcome })
+    assertEquals(listOf("charge-card", "charge-card", null), summaries.map { it.stoppedAt })
+    assertEquals(listOf<String?>("Declined", "IllegalStateException", "Declined"), summaries.map { it.errorType })
+    assertEquals(Failure.Raised(Declined("tok-1")), summaries[0].failure)
+    assertSame(bug, assertIs<Failure.Unexpected>(summaries[1].failure).cause)
   }
 
   @Test
-  fun `failure summary keeps the run's events and launched failures and ignores launched steps when naming the failure`() = runTest {
-    val failingSideEffect = workflow<Input, Unit, TestError>("audit") { raise(TestError.Down("audit")) }
-    val failing: UseCase<Input, Failure<TestError>, Int> = useCase(name = "Failing", config = config) {
-      startWith { it }
-        .then(step)
-        .thenLaunch(failingSideEffect)
-        .awaitLaunched()
-        .then(rejectNegative)
-        .result { it.value }
+  fun `a caller that gives up still gets a summary`() = runTest {
+    val run = useCase<_, Nothing, _>("PlaceOrder", config = config) { _: Unit ->
+      step("load-customer") { }
+      step("charge-card") { awaitCancellation() }
     }
 
-    val _ = failing(Input(-1))
-
-    val summary = summaries.single()
-    assertEquals("reject-negative", summary.rootError?.workflowId)
-    assertEquals(2, summary.eventsCount) // Done + LaunchedFailureEvent
-    assertEquals(1, summary.launchedFailures.size)
+    assertEquals(null, withTimeoutOrNull(2.seconds) { run(Unit) })
+    assertEquals(Outcome.Cancelled, summaries.single().outcome)
+    assertEquals("charge-card", summaries.single().stoppedAt)
+    assertEquals(null, summaries.single().failure)
   }
 
   @Test
-  fun `failure summary names the parallel branch whose error was returned`() = runTest {
-    val slowFailure = workflow<Input, Int, TestError>("slow-failure") {
-      delay(50)
-      raise(TestError.Down("slow"))
-    }
-    val fastFailure = workflow<Input, Int, TestError>("fast-failure") { raise(TestError.Down("fast")) }
-    val parallelFailures: UseCase<Input, Failure<TestError>, Int> = useCase(name = "ParallelFailures", config = config) {
-      startWith { it }
-        .parallelJoin(slowFailure, fastFailure) { a, b -> a + b }
-        .result { it }
+  fun `a caller that gives up is not blamed on a time limit handled earlier`() = runTest {
+    val run = useCase<_, Nothing, _>("PlaceOrder", config = config) { parallel: Boolean ->
+      withTimeoutOrNull(1.milliseconds) { step("ask-supplier") { awaitCancellation() } }
+      if (parallel) parallel(listOf("check-stock", "charge-card")) { step(it) { if (it == "charge-card") awaitCancellation() } }
+      else step("outer") { step("charge-card") { awaitCancellation() } }
     }
 
-    val _ = parallelFailures(Input(1))
-
-    assertEquals(RootErrorInfo("Down", false, null, "slow-failure"), summaries.single().rootError)
+    for (parallel in listOf(true, false)) {
+      assertEquals(null, withTimeoutOrNull(2.seconds) { run(parallel) })
+      assertEquals("charge-card", summaries.last().stoppedAt)
+    }
   }
 
   @Test
-  fun `failure summary names the selected branch when branches raise the same error instance`() = runTest {
-    val slow = workflow<Input, Int, TestError>("slow-shared") {
-      delay(50)
-      raise(TestError.Shared)
-    }
-    val fast = workflow<Input, Int, TestError>("fast-shared") { raise(TestError.Shared) }
-    val sharedFailures: UseCase<Input, Failure<TestError>, Int> = useCase(name = "SharedFailures", config = config) {
-      startWith { it }
-        .parallelJoin(slow, fast) { a, b -> a + b }
-        .result { it }
-    }
+  fun `an error the JVM should not hide still gets a summary`() = runTest {
+    val run = useCase<_, Nothing, _>("PlaceOrder", config = config) { _: Unit -> step("charge-card") { throw NoClassDefFoundError("Gateway") } }
 
-    val _ = sharedFailures(Input(1))
-
-    assertEquals("slow-shared", summaries.single().rootError?.workflowId)
+    val _ = assertFailsWith<NoClassDefFoundError> { run(Unit) }
+    assertEquals(Outcome.Crashed, summaries.single().outcome)
+    assertEquals("charge-card", summaries.single().stoppedAt)
   }
 
   @Test
-  fun `failure summary keeps events from parallel branches that succeeded`() = runTest {
-    val emitting = workflow<Input, Unit, TestError>("emitting") { emit(Done(it.value)) }
-    val failing = workflow<Input, Unit, TestError>("failing") {
-      delay(10)
-      raise(TestError.Down("down"))
+  fun `the innermost failed step gets the blame`() = runTest {
+    val run = useCase("PlaceOrder", config = config) { _: Unit ->
+      step("outer") { step("inner") { raise(Declined("tok-1")) } }
     }
-    val partial: UseCase<Input, Failure<TestError>, Int> = useCase(name = "Partial", config = config) {
-      startWith { it }
-        .parallel(emitting, failing)
-        .result { it.value }
-    }
+    val _ = run(Unit)
 
-    val _ = partial(Input(1))
-
-    assertEquals(1, summaries.single().eventsCount)
-    assertEquals("failing", summaries.single().rootError?.workflowId)
+    assertEquals("inner", summaries.single().stoppedAt)
+    assertEquals(listOf("inner", "outer"), summaries.single().steps.map { it.name })
   }
 
   @Test
-  fun `mapError on a parallelJoin branch keeps the inner step as the failing step`() = runTest {
-    val inner = workflow<Input, Int, String>("inner-step") { raise("down") }
-    val other = workflow<Input, Int, Nothing>("other") { 1 }
-    val mapped: UseCase<Input, Failure<TestError>, Int> = useCase(name = "Mapped", config = config) {
-      startWith { it }
-        .parallelJoin(inner.mapError { TestError.Down(it) }, other) { a, b -> a + b }
-        .result { it }
+  fun `a step that throws in the caller's own coroutine gets the blame`() = runTest {
+    val run = useCase<_, Nothing, _>("PlaceOrder", config = config) { _: Unit ->
+      coroutineScope { async { step("charge-card") { error("bug") } }.await() }
     }
+    val _ = run(Unit)
 
-    assertEquals(Either.Left(Failure.Raised(TestError.Down("down"))), mapped(Input(1)))
-    assertEquals("inner-step", summaries.single().rootError?.workflowId)
+    assertEquals("charge-card", summaries.single().stoppedAt)
   }
 
   @Test
-  fun `failure summary keeps events from parallelJoin branches that succeeded`() = runTest {
-    val emitting = workflow<Input, Int, TestError>("emitting-join") { emit(Done(it.value)); 1 }
-    val failing = workflow<Input, Int, TestError>("failing-join") {
-      delay(10)
-      raise(TestError.Down("down"))
+  fun `toString leaves out what can hold user data`() = runTest {
+    val run = useCase("PlaceOrder", config = config) { _: Unit ->
+      logField("email", "alice@example.com")
+      launch("receipt") { error("alice@example.com") }
+      step("charge-card") { raise(Declined("tok-1")) }
     }
-    val partial: UseCase<Input, Failure<TestError>, Int> = useCase(name = "PartialJoin", config = config) {
-      startWith { it }
-        .parallelJoin(emitting, failing) { a, b -> a + b }
-        .result { it }
-    }
+    val _ = run(Unit)
 
-    val _ = partial(Input(1))
-
-    assertEquals(1, summaries.single().eventsCount)
+    val text = summaries.single().toString()
+    assertContains(text, "outcome=failed")
+    assertContains(text, "stoppedAt=charge-card, errorType=Declined, launchedFailures=receipt")
+    assertFalse("tok-1" in text || "alice" in text, text)
+    assertEquals("StepRun(name=charge-card, outcome=Failed", summaries.single().steps.first().toString().substringBefore(", duration"))
   }
 
   @Test
-  fun `listeners still get a summary when the error mapper throws`() = runTest {
-    val throwingMapper: UseCase<Input, String, Int> = useCase(name = "ThrowingMapper", errors = { _: Failure<TestError> -> error("bad mapper") }, config = config) {
-      startWith { it }.then(step).then(rejectNegative).result { it.value }
+  fun `every listener is called although one throws, and the result stays`() = runTest {
+    val run = useCase("PlaceOrder", config = useCaseConfig(useCaseConfig { onSummary { error("bug") } }) { onSummary { summaries += it } }) { ok: Boolean ->
+      ensure(ok) { Declined("tok-1") }
     }
 
-    assertFailsWith<IllegalStateException> { throwingMapper(Input(-1)) }
-
-    val summary = summaries.single()
-    assertEquals(1, summary.eventsCount)
-    assertEquals(RootErrorInfo("Negative", false, null, "reject-negative"), summary.rootError)
-  }
-
-  @Test
-  fun `failure outside any step names no step`() = runTest {
-    val rejecting: UseCase<Input, Failure<TestError>, Int> = useCase(name = "Rejecting", config = config) {
-      startWith<Input> { raise(TestError.Down("bad")) }
-        .then(step)
-        .result { it.value }
-    }
-
-    val _ = rejecting(Input(1))
-
-    assertNull(summaries.single().rootError?.workflowId)
-  }
-
-  @Test
-  fun `use cases without a config notify no listeners`() = runTest {
-    val unconfigured: UseCase<Input, Failure<TestError>, Int> = useCase(name = "Unconfigured") { startWith { it }.result { it.value } }
-
-    val _ = unconfigured(Input(1))
-
-    assertTrue(summaries.isEmpty())
-  }
-
-  @Test
-  fun `a throwing listener does not affect the use case`() = runTest {
-    val withThrowingListener = useCase<Input, Nothing, Int>(name = "Summarized", config = useCaseConfig(config) { onSummary { error("listener down") } }) {
-      startWith { input -> input }.result { it.value }
-    }
-
-    assertEquals(3, withThrowingListener(Input(3)).getOrNull())
-    assertEquals(1, summaries.size)
+    assertEquals(Either.Right(Unit), run(true))
+    assertEquals(Either.Left(Failure.Raised(Declined("tok-1"))), run(false))
+    assertEquals(2, summaries.size)
   }
 }

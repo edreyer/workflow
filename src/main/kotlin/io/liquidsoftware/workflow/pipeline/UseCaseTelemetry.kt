@@ -1,8 +1,10 @@
 @file:MustUseReturnValues
 
-package io.liquidsoftware.workflow
+package io.liquidsoftware.workflow.pipeline
 
 import arrow.core.Either
+import io.liquidsoftware.workflow.Failure
+import io.liquidsoftware.workflow.UseCaseContext
 import kotlin.time.Duration
 
 /**
@@ -53,7 +55,7 @@ internal fun buildSummary(
   outcome: Either<Failure<*>, *>,
   finalResult: WorkflowResult<*>?,
   recorder: ExecutionRecorder,
-  initialContext: WorkflowContext,
+  initialContext: UseCaseContext,
   duration: Duration,
 ): UseCaseSummary {
   val executions = recorder.snapshot()
@@ -75,7 +77,7 @@ internal fun buildSummary(
     },
     launchedFailures = finalResult?.events.orEmpty().filterIsInstance<LaunchedFailureEvent>()
       .map { "thenLaunch failure ${it.workflowId} (${it.message})" },
-    correlationId = context[WorkflowContext.CORRELATION_ID],
+    correlationId = context[UseCaseContext.CORRELATION_ID],
   ).also { it.errorMessage = error?.messageText() }
 }
 

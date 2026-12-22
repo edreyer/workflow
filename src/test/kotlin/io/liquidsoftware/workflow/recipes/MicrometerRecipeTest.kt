@@ -1,19 +1,21 @@
+@file:Suppress("DEPRECATION")
+
 package io.liquidsoftware.workflow.recipes.micrometer
 
 import arrow.core.raise.ensure
 import io.liquidsoftware.workflow.Failure
 import io.liquidsoftware.workflow.UseCase
-import io.liquidsoftware.workflow.UseCaseConfig
-import io.liquidsoftware.workflow.UseCaseSummary
-import io.liquidsoftware.workflow.useCase
-import io.liquidsoftware.workflow.useCaseConfig
+import io.liquidsoftware.workflow.pipeline.UseCaseConfig
+import io.liquidsoftware.workflow.pipeline.UseCaseSummary
+import io.liquidsoftware.workflow.pipeline.useCase
+import io.liquidsoftware.workflow.pipeline.useCaseConfig
 import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.core.instrument.Timer
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.toJavaDuration
+import kotlinx.coroutines.test.runTest
 
 // Recipe: docs/recipes/micrometer.md
 

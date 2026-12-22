@@ -6,14 +6,6 @@ public abstract class io/liquidsoftware/workflow/BaseEvent : io/liquidsoftware/w
 	public final fun getTimestamp ()Ljava/time/Instant;
 }
 
-public final class io/liquidsoftware/workflow/DefaultSummaryFields : java/lang/Enum {
-	public static final field Disabled Lio/liquidsoftware/workflow/DefaultSummaryFields;
-	public static final field Enabled Lio/liquidsoftware/workflow/DefaultSummaryFields;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lio/liquidsoftware/workflow/DefaultSummaryFields;
-	public static fun values ()[Lio/liquidsoftware/workflow/DefaultSummaryFields;
-}
-
 public abstract interface class io/liquidsoftware/workflow/Event {
 }
 
@@ -54,25 +46,14 @@ public final class io/liquidsoftware/workflow/Key$Entry {
 	public final fun getValue ()Ljava/lang/Object;
 }
 
-public final class io/liquidsoftware/workflow/LaunchedFailureEvent : io/liquidsoftware/workflow/Event {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lio/liquidsoftware/workflow/LaunchedFailureEvent;
-	public static synthetic fun copy$default (Lio/liquidsoftware/workflow/LaunchedFailureEvent;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/liquidsoftware/workflow/LaunchedFailureEvent;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getMessage ()Ljava/lang/String;
-	public final fun getWorkflowId ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class io/liquidsoftware/workflow/OutcomeStyle : java/lang/Enum {
-	public static final field AnsiColor Lio/liquidsoftware/workflow/OutcomeStyle;
-	public static final field Plain Lio/liquidsoftware/workflow/OutcomeStyle;
+public final class io/liquidsoftware/workflow/Outcome : java/lang/Enum {
+	public static final field Cancelled Lio/liquidsoftware/workflow/Outcome;
+	public static final field Crashed Lio/liquidsoftware/workflow/Outcome;
+	public static final field Failed Lio/liquidsoftware/workflow/Outcome;
+	public static final field Succeeded Lio/liquidsoftware/workflow/Outcome;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lio/liquidsoftware/workflow/OutcomeStyle;
-	public static fun values ()[Lio/liquidsoftware/workflow/OutcomeStyle;
+	public static fun valueOf (Ljava/lang/String;)Lio/liquidsoftware/workflow/Outcome;
+	public static fun values ()[Lio/liquidsoftware/workflow/Outcome;
 }
 
 public final class io/liquidsoftware/workflow/ParallelErrorPolicy : java/lang/Enum {
@@ -83,54 +64,24 @@ public final class io/liquidsoftware/workflow/ParallelErrorPolicy : java/lang/En
 	public static fun values ()[Lio/liquidsoftware/workflow/ParallelErrorPolicy;
 }
 
-public final class io/liquidsoftware/workflow/ParallelJoinKt {
-	public static final fun parallelJoin (Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function3;)Lio/liquidsoftware/workflow/Workflow;
-	public static final fun parallelJoin (Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function4;)Lio/liquidsoftware/workflow/Workflow;
-	public static final fun parallelJoin (Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function5;)Lio/liquidsoftware/workflow/Workflow;
-	public static final fun parallelJoin (Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function6;)Lio/liquidsoftware/workflow/Workflow;
-	public static final fun parallelJoin (Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function7;)Lio/liquidsoftware/workflow/Workflow;
-	public static final fun parallelJoin (Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function8;)Lio/liquidsoftware/workflow/Workflow;
-	public static final fun parallelJoin (Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function9;)Lio/liquidsoftware/workflow/Workflow;
-	public static synthetic fun parallelJoin$default (Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)Lio/liquidsoftware/workflow/Workflow;
-	public static synthetic fun parallelJoin$default (Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function4;ILjava/lang/Object;)Lio/liquidsoftware/workflow/Workflow;
-	public static synthetic fun parallelJoin$default (Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function5;ILjava/lang/Object;)Lio/liquidsoftware/workflow/Workflow;
-	public static synthetic fun parallelJoin$default (Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function6;ILjava/lang/Object;)Lio/liquidsoftware/workflow/Workflow;
-	public static synthetic fun parallelJoin$default (Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function7;ILjava/lang/Object;)Lio/liquidsoftware/workflow/Workflow;
-	public static synthetic fun parallelJoin$default (Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function8;ILjava/lang/Object;)Lio/liquidsoftware/workflow/Workflow;
-	public static synthetic fun parallelJoin$default (Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function9;ILjava/lang/Object;)Lio/liquidsoftware/workflow/Workflow;
+public final class io/liquidsoftware/workflow/StepRun {
+	public final fun getDuration-UwyO8pc ()J
+	public final fun getName ()Ljava/lang/String;
+	public final fun getOutcome ()Lio/liquidsoftware/workflow/Outcome;
+	public final fun getStartedAt ()Ljava/time/Instant;
+	public fun toString ()Ljava/lang/String;
 }
 
-public final class io/liquidsoftware/workflow/Pipeline {
-	public final fun awaitLaunched ()Lio/liquidsoftware/workflow/Pipeline;
-	public final fun branch (Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lkotlin/jvm/functions/Function2;)Lio/liquidsoftware/workflow/Pipeline;
-	public final fun guard (Ljava/lang/String;Lkotlin/jvm/functions/Function3;)Lio/liquidsoftware/workflow/Pipeline;
-	public final fun parallel ([Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;)Lio/liquidsoftware/workflow/Pipeline;
-	public static synthetic fun parallel$default (Lio/liquidsoftware/workflow/Pipeline;[Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;ILjava/lang/Object;)Lio/liquidsoftware/workflow/Pipeline;
-	public final fun parallelJoin (Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function3;)Lio/liquidsoftware/workflow/Pipeline;
-	public final fun parallelJoin (Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function4;)Lio/liquidsoftware/workflow/Pipeline;
-	public final fun parallelJoin (Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function5;)Lio/liquidsoftware/workflow/Pipeline;
-	public final fun parallelJoin (Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function6;)Lio/liquidsoftware/workflow/Pipeline;
-	public final fun parallelJoin (Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function7;)Lio/liquidsoftware/workflow/Pipeline;
-	public final fun parallelJoin (Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function8;)Lio/liquidsoftware/workflow/Pipeline;
-	public final fun parallelJoin (Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function9;)Lio/liquidsoftware/workflow/Pipeline;
-	public static synthetic fun parallelJoin$default (Lio/liquidsoftware/workflow/Pipeline;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)Lio/liquidsoftware/workflow/Pipeline;
-	public static synthetic fun parallelJoin$default (Lio/liquidsoftware/workflow/Pipeline;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function4;ILjava/lang/Object;)Lio/liquidsoftware/workflow/Pipeline;
-	public static synthetic fun parallelJoin$default (Lio/liquidsoftware/workflow/Pipeline;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function5;ILjava/lang/Object;)Lio/liquidsoftware/workflow/Pipeline;
-	public static synthetic fun parallelJoin$default (Lio/liquidsoftware/workflow/Pipeline;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function6;ILjava/lang/Object;)Lio/liquidsoftware/workflow/Pipeline;
-	public static synthetic fun parallelJoin$default (Lio/liquidsoftware/workflow/Pipeline;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function7;ILjava/lang/Object;)Lio/liquidsoftware/workflow/Pipeline;
-	public static synthetic fun parallelJoin$default (Lio/liquidsoftware/workflow/Pipeline;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function8;ILjava/lang/Object;)Lio/liquidsoftware/workflow/Pipeline;
-	public static synthetic fun parallelJoin$default (Lio/liquidsoftware/workflow/Pipeline;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function9;ILjava/lang/Object;)Lio/liquidsoftware/workflow/Pipeline;
-	public final fun result (Lkotlin/jvm/functions/Function3;)Lio/liquidsoftware/workflow/UseCaseDefinition;
-	public final fun then (Lio/liquidsoftware/workflow/Pipeline;)Lio/liquidsoftware/workflow/Pipeline;
-	public final fun then (Lio/liquidsoftware/workflow/Workflow;)Lio/liquidsoftware/workflow/Pipeline;
-	public final fun then (Lio/liquidsoftware/workflow/Workflow;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)Lio/liquidsoftware/workflow/Pipeline;
-	public final fun then (Ljava/lang/String;Lkotlin/jvm/functions/Function3;)Lio/liquidsoftware/workflow/Pipeline;
-	public final fun thenIf (Lio/liquidsoftware/workflow/Workflow;Lkotlin/jvm/functions/Function2;)Lio/liquidsoftware/workflow/Pipeline;
-	public final fun thenLaunch-6Au4x4Y (Lio/liquidsoftware/workflow/Workflow;Lkotlin/time/Duration;)Lio/liquidsoftware/workflow/Pipeline;
-	public static synthetic fun thenLaunch-6Au4x4Y$default (Lio/liquidsoftware/workflow/Pipeline;Lio/liquidsoftware/workflow/Workflow;Lkotlin/time/Duration;ILjava/lang/Object;)Lio/liquidsoftware/workflow/Pipeline;
+public abstract interface class io/liquidsoftware/workflow/UseCase {
+	public abstract fun invoke (Ljava/lang/Object;Lio/liquidsoftware/workflow/UseCaseContext;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun invoke (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
-public final class io/liquidsoftware/workflow/ResultScope : arrow/core/raise/Raise {
+public final class io/liquidsoftware/workflow/UseCase$DefaultImpls {
+	public static fun invoke (Lio/liquidsoftware/workflow/UseCase;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class io/liquidsoftware/workflow/UseCaseBody : io/liquidsoftware/workflow/UseCaseScope, arrow/core/raise/Raise {
 	public fun bind (Larrow/core/Either;)Ljava/lang/Object;
 	public fun bind (Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
 	public fun bind (Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -138,22 +89,188 @@ public final class io/liquidsoftware/workflow/ResultScope : arrow/core/raise/Rai
 	public fun bindAll (Ljava/util/Map;)Ljava/util/Map;
 	public fun bindAll-1TN0_VU (Ljava/util/Set;)Ljava/util/Set;
 	public fun bindAll-vcjLgH4 (Ljava/util/List;)Ljava/util/List;
-	public final fun getContext ()Lio/liquidsoftware/workflow/WorkflowContext;
-	public final fun getEvents ()Ljava/util/List;
-	public final fun getResult ()Lio/liquidsoftware/workflow/WorkflowResult;
 	public fun invoke (Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
 	public fun invoke (Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun raise (Ljava/lang/Object;)Ljava/lang/Void;
 }
 
-public final class io/liquidsoftware/workflow/RootErrorInfo {
+public final class io/liquidsoftware/workflow/UseCaseConfig {
+	public static final field Companion Lio/liquidsoftware/workflow/UseCaseConfig$Companion;
+	public synthetic fun <init> (Ljava/util/List;Ljava/util/List;Lkotlin/time/Duration;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class io/liquidsoftware/workflow/UseCaseConfig$Companion {
+	public final fun getDefault ()Lio/liquidsoftware/workflow/UseCaseConfig;
+}
+
+public final class io/liquidsoftware/workflow/UseCaseConfigBuilder {
+	public final fun launchTimeout-LRDsOJo (J)V
+	public final fun logExceptionMessages (Z)V
+	public final fun onEvents (Lkotlin/jvm/functions/Function2;)V
+	public final fun onSummary (Lkotlin/jvm/functions/Function1;)V
+}
+
+public final class io/liquidsoftware/workflow/UseCaseConfigKt {
+	public static final fun useCaseConfig (Lio/liquidsoftware/workflow/UseCaseConfig;Lkotlin/jvm/functions/Function1;)Lio/liquidsoftware/workflow/UseCaseConfig;
+	public static synthetic fun useCaseConfig$default (Lio/liquidsoftware/workflow/UseCaseConfig;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/liquidsoftware/workflow/UseCaseConfig;
+}
+
+public final class io/liquidsoftware/workflow/UseCaseContext {
+	public static final field Companion Lio/liquidsoftware/workflow/UseCaseContext$Companion;
+	public fun <init> ()V
+	public final fun contains (Lio/liquidsoftware/workflow/Key;)Z
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun get (Lio/liquidsoftware/workflow/Key;)Ljava/lang/Object;
+	public fun hashCode ()I
+	public final fun plus (Lio/liquidsoftware/workflow/UseCaseContext;)Lio/liquidsoftware/workflow/UseCaseContext;
+	public fun toString ()Ljava/lang/String;
+	public final fun with (Lio/liquidsoftware/workflow/Key;Ljava/lang/Object;)Lio/liquidsoftware/workflow/UseCaseContext;
+}
+
+public final class io/liquidsoftware/workflow/UseCaseContext$Companion {
+	public final fun getCORRELATION_ID ()Lio/liquidsoftware/workflow/Key;
+	public final fun of ([Lio/liquidsoftware/workflow/Key$Entry;)Lio/liquidsoftware/workflow/UseCaseContext;
+}
+
+public final class io/liquidsoftware/workflow/UseCaseKt {
+	public static final fun useCase (Ljava/lang/String;Lio/liquidsoftware/workflow/UseCaseConfig;Lkotlin/jvm/functions/Function3;)Lio/liquidsoftware/workflow/UseCase;
+	public static final fun useCase (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lio/liquidsoftware/workflow/UseCaseConfig;Lkotlin/jvm/functions/Function3;)Lio/liquidsoftware/workflow/UseCase;
+	public static synthetic fun useCase$default (Ljava/lang/String;Lio/liquidsoftware/workflow/UseCaseConfig;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)Lio/liquidsoftware/workflow/UseCase;
+	public static synthetic fun useCase$default (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lio/liquidsoftware/workflow/UseCaseConfig;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)Lio/liquidsoftware/workflow/UseCase;
+}
+
+public abstract class io/liquidsoftware/workflow/UseCaseScope {
+	public synthetic fun <init> (Lio/liquidsoftware/workflow/UseCaseRun;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun emit (Lio/liquidsoftware/workflow/Event;)V
+	public final fun getContext ()Lio/liquidsoftware/workflow/UseCaseContext;
+	public final fun launch-Kx4hsE0 (Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun launch-Kx4hsE0$default (Lio/liquidsoftware/workflow/UseCaseScope;Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public final fun logField (Ljava/lang/String;Ljava/lang/Object;)V
+	public final fun parallel (Ljava/lang/Iterable;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun parallel (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun parallel (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun parallel$default (Lio/liquidsoftware/workflow/UseCaseScope;Ljava/lang/Iterable;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun parallel$default (Lio/liquidsoftware/workflow/UseCaseScope;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun parallel$default (Lio/liquidsoftware/workflow/UseCaseScope;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun step (Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun step$default (Lio/liquidsoftware/workflow/UseCaseScope;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class io/liquidsoftware/workflow/UseCaseSummary {
+	public final fun getCorrelationId ()Ljava/lang/String;
+	public final fun getDuration-UwyO8pc ()J
+	public final fun getErrorType ()Ljava/lang/String;
+	public final fun getEventsCount ()I
+	public final fun getFailure ()Lio/liquidsoftware/workflow/Failure;
+	public final fun getLaunchedFailures ()Ljava/util/List;
+	public final fun getLogFields ()Ljava/util/Map;
+	public final fun getOutcome ()Lio/liquidsoftware/workflow/Outcome;
+	public final fun getSteps ()Ljava/util/List;
+	public final fun getStoppedAt ()Ljava/lang/String;
+	public final fun getUseCaseName ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/liquidsoftware/workflow/pipeline/DefaultSummaryFields : java/lang/Enum {
+	public static final field Disabled Lio/liquidsoftware/workflow/pipeline/DefaultSummaryFields;
+	public static final field Enabled Lio/liquidsoftware/workflow/pipeline/DefaultSummaryFields;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/liquidsoftware/workflow/pipeline/DefaultSummaryFields;
+	public static fun values ()[Lio/liquidsoftware/workflow/pipeline/DefaultSummaryFields;
+}
+
+public final class io/liquidsoftware/workflow/pipeline/LaunchedFailureEvent : io/liquidsoftware/workflow/Event {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lio/liquidsoftware/workflow/pipeline/LaunchedFailureEvent;
+	public static synthetic fun copy$default (Lio/liquidsoftware/workflow/pipeline/LaunchedFailureEvent;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/liquidsoftware/workflow/pipeline/LaunchedFailureEvent;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMessage ()Ljava/lang/String;
+	public final fun getWorkflowId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/liquidsoftware/workflow/pipeline/OutcomeStyle : java/lang/Enum {
+	public static final field AnsiColor Lio/liquidsoftware/workflow/pipeline/OutcomeStyle;
+	public static final field Plain Lio/liquidsoftware/workflow/pipeline/OutcomeStyle;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/liquidsoftware/workflow/pipeline/OutcomeStyle;
+	public static fun values ()[Lio/liquidsoftware/workflow/pipeline/OutcomeStyle;
+}
+
+public final class io/liquidsoftware/workflow/pipeline/ParallelJoinKt {
+	public static final fun parallelJoin (Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function3;)Lio/liquidsoftware/workflow/pipeline/Workflow;
+	public static final fun parallelJoin (Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function4;)Lio/liquidsoftware/workflow/pipeline/Workflow;
+	public static final fun parallelJoin (Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function5;)Lio/liquidsoftware/workflow/pipeline/Workflow;
+	public static final fun parallelJoin (Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function6;)Lio/liquidsoftware/workflow/pipeline/Workflow;
+	public static final fun parallelJoin (Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function7;)Lio/liquidsoftware/workflow/pipeline/Workflow;
+	public static final fun parallelJoin (Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function8;)Lio/liquidsoftware/workflow/pipeline/Workflow;
+	public static final fun parallelJoin (Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function9;)Lio/liquidsoftware/workflow/pipeline/Workflow;
+	public static synthetic fun parallelJoin$default (Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)Lio/liquidsoftware/workflow/pipeline/Workflow;
+	public static synthetic fun parallelJoin$default (Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function4;ILjava/lang/Object;)Lio/liquidsoftware/workflow/pipeline/Workflow;
+	public static synthetic fun parallelJoin$default (Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function5;ILjava/lang/Object;)Lio/liquidsoftware/workflow/pipeline/Workflow;
+	public static synthetic fun parallelJoin$default (Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function6;ILjava/lang/Object;)Lio/liquidsoftware/workflow/pipeline/Workflow;
+	public static synthetic fun parallelJoin$default (Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function7;ILjava/lang/Object;)Lio/liquidsoftware/workflow/pipeline/Workflow;
+	public static synthetic fun parallelJoin$default (Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function8;ILjava/lang/Object;)Lio/liquidsoftware/workflow/pipeline/Workflow;
+	public static synthetic fun parallelJoin$default (Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function9;ILjava/lang/Object;)Lio/liquidsoftware/workflow/pipeline/Workflow;
+}
+
+public final class io/liquidsoftware/workflow/pipeline/Pipeline {
+	public final fun awaitLaunched ()Lio/liquidsoftware/workflow/pipeline/Pipeline;
+	public final fun branch (Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lkotlin/jvm/functions/Function2;)Lio/liquidsoftware/workflow/pipeline/Pipeline;
+	public final fun guard (Ljava/lang/String;Lkotlin/jvm/functions/Function3;)Lio/liquidsoftware/workflow/pipeline/Pipeline;
+	public final fun parallel ([Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;)Lio/liquidsoftware/workflow/pipeline/Pipeline;
+	public static synthetic fun parallel$default (Lio/liquidsoftware/workflow/pipeline/Pipeline;[Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;ILjava/lang/Object;)Lio/liquidsoftware/workflow/pipeline/Pipeline;
+	public final fun parallelJoin (Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function3;)Lio/liquidsoftware/workflow/pipeline/Pipeline;
+	public final fun parallelJoin (Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function4;)Lio/liquidsoftware/workflow/pipeline/Pipeline;
+	public final fun parallelJoin (Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function5;)Lio/liquidsoftware/workflow/pipeline/Pipeline;
+	public final fun parallelJoin (Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function6;)Lio/liquidsoftware/workflow/pipeline/Pipeline;
+	public final fun parallelJoin (Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function7;)Lio/liquidsoftware/workflow/pipeline/Pipeline;
+	public final fun parallelJoin (Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function8;)Lio/liquidsoftware/workflow/pipeline/Pipeline;
+	public final fun parallelJoin (Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function9;)Lio/liquidsoftware/workflow/pipeline/Pipeline;
+	public static synthetic fun parallelJoin$default (Lio/liquidsoftware/workflow/pipeline/Pipeline;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)Lio/liquidsoftware/workflow/pipeline/Pipeline;
+	public static synthetic fun parallelJoin$default (Lio/liquidsoftware/workflow/pipeline/Pipeline;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function4;ILjava/lang/Object;)Lio/liquidsoftware/workflow/pipeline/Pipeline;
+	public static synthetic fun parallelJoin$default (Lio/liquidsoftware/workflow/pipeline/Pipeline;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function5;ILjava/lang/Object;)Lio/liquidsoftware/workflow/pipeline/Pipeline;
+	public static synthetic fun parallelJoin$default (Lio/liquidsoftware/workflow/pipeline/Pipeline;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function6;ILjava/lang/Object;)Lio/liquidsoftware/workflow/pipeline/Pipeline;
+	public static synthetic fun parallelJoin$default (Lio/liquidsoftware/workflow/pipeline/Pipeline;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function7;ILjava/lang/Object;)Lio/liquidsoftware/workflow/pipeline/Pipeline;
+	public static synthetic fun parallelJoin$default (Lio/liquidsoftware/workflow/pipeline/Pipeline;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function8;ILjava/lang/Object;)Lio/liquidsoftware/workflow/pipeline/Pipeline;
+	public static synthetic fun parallelJoin$default (Lio/liquidsoftware/workflow/pipeline/Pipeline;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/pipeline/Workflow;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/jvm/functions/Function9;ILjava/lang/Object;)Lio/liquidsoftware/workflow/pipeline/Pipeline;
+	public final fun result (Lkotlin/jvm/functions/Function3;)Lio/liquidsoftware/workflow/pipeline/UseCaseDefinition;
+	public final fun then (Lio/liquidsoftware/workflow/pipeline/Pipeline;)Lio/liquidsoftware/workflow/pipeline/Pipeline;
+	public final fun then (Lio/liquidsoftware/workflow/pipeline/Workflow;)Lio/liquidsoftware/workflow/pipeline/Pipeline;
+	public final fun then (Lio/liquidsoftware/workflow/pipeline/Workflow;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)Lio/liquidsoftware/workflow/pipeline/Pipeline;
+	public final fun then (Ljava/lang/String;Lkotlin/jvm/functions/Function3;)Lio/liquidsoftware/workflow/pipeline/Pipeline;
+	public final fun thenIf (Lio/liquidsoftware/workflow/pipeline/Workflow;Lkotlin/jvm/functions/Function2;)Lio/liquidsoftware/workflow/pipeline/Pipeline;
+	public final fun thenLaunch-6Au4x4Y (Lio/liquidsoftware/workflow/pipeline/Workflow;Lkotlin/time/Duration;)Lio/liquidsoftware/workflow/pipeline/Pipeline;
+	public static synthetic fun thenLaunch-6Au4x4Y$default (Lio/liquidsoftware/workflow/pipeline/Pipeline;Lio/liquidsoftware/workflow/pipeline/Workflow;Lkotlin/time/Duration;ILjava/lang/Object;)Lio/liquidsoftware/workflow/pipeline/Pipeline;
+}
+
+public final class io/liquidsoftware/workflow/pipeline/ResultScope : arrow/core/raise/Raise {
+	public fun bind (Larrow/core/Either;)Ljava/lang/Object;
+	public fun bind (Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
+	public fun bind (Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun bindAll (Ljava/lang/Iterable;)Ljava/util/List;
+	public fun bindAll (Ljava/util/Map;)Ljava/util/Map;
+	public fun bindAll-1TN0_VU (Ljava/util/Set;)Ljava/util/Set;
+	public fun bindAll-vcjLgH4 (Ljava/util/List;)Ljava/util/List;
+	public final fun getContext ()Lio/liquidsoftware/workflow/UseCaseContext;
+	public final fun getEvents ()Ljava/util/List;
+	public final fun getResult ()Lio/liquidsoftware/workflow/pipeline/WorkflowResult;
+	public fun invoke (Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
+	public fun invoke (Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun raise (Ljava/lang/Object;)Ljava/lang/Void;
+}
+
+public final class io/liquidsoftware/workflow/pipeline/RootErrorInfo {
 	public fun <init> (Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Z
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;)Lio/liquidsoftware/workflow/RootErrorInfo;
-	public static synthetic fun copy$default (Lio/liquidsoftware/workflow/RootErrorInfo;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/liquidsoftware/workflow/RootErrorInfo;
+	public final fun copy (Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;)Lio/liquidsoftware/workflow/pipeline/RootErrorInfo;
+	public static synthetic fun copy$default (Lio/liquidsoftware/workflow/pipeline/RootErrorInfo;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/liquidsoftware/workflow/pipeline/RootErrorInfo;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getMessage ()Ljava/lang/String;
 	public final fun getType ()Ljava/lang/String;
@@ -163,122 +280,95 @@ public final class io/liquidsoftware/workflow/RootErrorInfo {
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract interface class io/liquidsoftware/workflow/UseCase {
-	public abstract fun invoke (Ljava/lang/Object;Lio/liquidsoftware/workflow/WorkflowContext;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun invoke (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+public final class io/liquidsoftware/workflow/pipeline/UseCaseBuilder {
+	public final fun startWith (Lkotlin/jvm/functions/Function3;)Lio/liquidsoftware/workflow/pipeline/Pipeline;
 }
 
-public final class io/liquidsoftware/workflow/UseCase$DefaultImpls {
-	public static fun invoke (Lio/liquidsoftware/workflow/UseCase;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+public abstract interface class io/liquidsoftware/workflow/pipeline/UseCaseCommand {
 }
 
-public final class io/liquidsoftware/workflow/UseCaseBuilder {
-	public final fun startWith (Lkotlin/jvm/functions/Function3;)Lio/liquidsoftware/workflow/Pipeline;
+public final class io/liquidsoftware/workflow/pipeline/UseCaseConfig {
+	public static final field Companion Lio/liquidsoftware/workflow/pipeline/UseCaseConfig$Companion;
 }
 
-public abstract interface class io/liquidsoftware/workflow/UseCaseCommand {
+public final class io/liquidsoftware/workflow/pipeline/UseCaseConfig$Companion {
+	public final fun getDefault ()Lio/liquidsoftware/workflow/pipeline/UseCaseConfig;
 }
 
-public final class io/liquidsoftware/workflow/UseCaseConfig {
-	public static final field Companion Lio/liquidsoftware/workflow/UseCaseConfig$Companion;
-}
-
-public final class io/liquidsoftware/workflow/UseCaseConfig$Companion {
-	public final fun getDefault ()Lio/liquidsoftware/workflow/UseCaseConfig;
-}
-
-public final class io/liquidsoftware/workflow/UseCaseConfigBuilder {
-	public final fun defaultSummaryFields (Lio/liquidsoftware/workflow/DefaultSummaryFields;)V
+public final class io/liquidsoftware/workflow/pipeline/UseCaseConfigBuilder {
+	public final fun defaultSummaryFields (Lio/liquidsoftware/workflow/pipeline/DefaultSummaryFields;)V
 	public final fun launchTimeout-LRDsOJo (J)V
 	public final fun logExceptionMessages (Z)V
 	public final fun onSummary (Lkotlin/jvm/functions/Function1;)V
-	public final fun outcomeStyle (Lio/liquidsoftware/workflow/OutcomeStyle;)V
+	public final fun outcomeStyle (Lio/liquidsoftware/workflow/pipeline/OutcomeStyle;)V
 }
 
-public final class io/liquidsoftware/workflow/UseCaseDefinition {
-	public final fun logging (Lkotlin/jvm/functions/Function1;)Lio/liquidsoftware/workflow/UseCaseDefinition;
+public final class io/liquidsoftware/workflow/pipeline/UseCaseDefinition {
+	public final fun logging (Lkotlin/jvm/functions/Function1;)Lio/liquidsoftware/workflow/pipeline/UseCaseDefinition;
 }
 
-public final class io/liquidsoftware/workflow/UseCaseKt {
-	public static final fun pipeline ()Lio/liquidsoftware/workflow/Pipeline;
-	public static final fun useCase (Ljava/lang/String;Lio/liquidsoftware/workflow/UseCaseConfig;Lkotlin/jvm/functions/Function1;)Lio/liquidsoftware/workflow/UseCase;
-	public static final fun useCase (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lio/liquidsoftware/workflow/UseCaseConfig;Lkotlin/jvm/functions/Function1;)Lio/liquidsoftware/workflow/UseCase;
-	public static synthetic fun useCase$default (Ljava/lang/String;Lio/liquidsoftware/workflow/UseCaseConfig;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/liquidsoftware/workflow/UseCase;
-	public static synthetic fun useCase$default (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lio/liquidsoftware/workflow/UseCaseConfig;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/liquidsoftware/workflow/UseCase;
+public final class io/liquidsoftware/workflow/pipeline/UseCaseKt {
+	public static final fun pipeline ()Lio/liquidsoftware/workflow/pipeline/Pipeline;
+	public static final fun useCase (Ljava/lang/String;Lio/liquidsoftware/workflow/pipeline/UseCaseConfig;Lkotlin/jvm/functions/Function1;)Lio/liquidsoftware/workflow/UseCase;
+	public static final fun useCase (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lio/liquidsoftware/workflow/pipeline/UseCaseConfig;Lkotlin/jvm/functions/Function1;)Lio/liquidsoftware/workflow/UseCase;
+	public static synthetic fun useCase$default (Ljava/lang/String;Lio/liquidsoftware/workflow/pipeline/UseCaseConfig;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/liquidsoftware/workflow/UseCase;
+	public static synthetic fun useCase$default (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lio/liquidsoftware/workflow/pipeline/UseCaseConfig;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/liquidsoftware/workflow/UseCase;
 }
 
-public final class io/liquidsoftware/workflow/UseCaseLogFieldCollector {
+public final class io/liquidsoftware/workflow/pipeline/UseCaseLogFieldCollector {
 	public final fun field (Ljava/lang/String;Ljava/lang/Object;)V
 }
 
-public final class io/liquidsoftware/workflow/UseCaseLoggingBuilder {
+public final class io/liquidsoftware/workflow/pipeline/UseCaseLoggingBuilder {
 	public final fun failure (Lkotlin/jvm/functions/Function2;)V
 	public final fun success (Lkotlin/jvm/functions/Function2;)V
 }
 
-public final class io/liquidsoftware/workflow/UseCaseLoggingKt {
-	public static final fun useCaseConfig (Lio/liquidsoftware/workflow/UseCaseConfig;Lkotlin/jvm/functions/Function1;)Lio/liquidsoftware/workflow/UseCaseConfig;
-	public static synthetic fun useCaseConfig$default (Lio/liquidsoftware/workflow/UseCaseConfig;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/liquidsoftware/workflow/UseCaseConfig;
+public final class io/liquidsoftware/workflow/pipeline/UseCaseLoggingKt {
+	public static final fun useCaseConfig (Lio/liquidsoftware/workflow/pipeline/UseCaseConfig;Lkotlin/jvm/functions/Function1;)Lio/liquidsoftware/workflow/pipeline/UseCaseConfig;
+	public static synthetic fun useCaseConfig$default (Lio/liquidsoftware/workflow/pipeline/UseCaseConfig;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/liquidsoftware/workflow/pipeline/UseCaseConfig;
 }
 
-public final class io/liquidsoftware/workflow/UseCaseSummary {
-	public synthetic fun <init> (Ljava/lang/String;ZJILjava/util/List;Lio/liquidsoftware/workflow/RootErrorInfo;Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Ljava/lang/String;ZJILjava/util/List;Lio/liquidsoftware/workflow/RootErrorInfo;Ljava/util/List;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+public final class io/liquidsoftware/workflow/pipeline/UseCaseSummary {
+	public synthetic fun <init> (Ljava/lang/String;ZJILjava/util/List;Lio/liquidsoftware/workflow/pipeline/RootErrorInfo;Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;ZJILjava/util/List;Lio/liquidsoftware/workflow/pipeline/RootErrorInfo;Ljava/util/List;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Z
 	public final fun component3-UwyO8pc ()J
 	public final fun component4 ()I
 	public final fun component5 ()Ljava/util/List;
-	public final fun component6 ()Lio/liquidsoftware/workflow/RootErrorInfo;
+	public final fun component6 ()Lio/liquidsoftware/workflow/pipeline/RootErrorInfo;
 	public final fun component7 ()Ljava/util/List;
 	public final fun component8 ()Ljava/lang/String;
-	public final fun copy-KVH2U2I (Ljava/lang/String;ZJILjava/util/List;Lio/liquidsoftware/workflow/RootErrorInfo;Ljava/util/List;Ljava/lang/String;)Lio/liquidsoftware/workflow/UseCaseSummary;
-	public static synthetic fun copy-KVH2U2I$default (Lio/liquidsoftware/workflow/UseCaseSummary;Ljava/lang/String;ZJILjava/util/List;Lio/liquidsoftware/workflow/RootErrorInfo;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lio/liquidsoftware/workflow/UseCaseSummary;
+	public final fun copy-KVH2U2I (Ljava/lang/String;ZJILjava/util/List;Lio/liquidsoftware/workflow/pipeline/RootErrorInfo;Ljava/util/List;Ljava/lang/String;)Lio/liquidsoftware/workflow/pipeline/UseCaseSummary;
+	public static synthetic fun copy-KVH2U2I$default (Lio/liquidsoftware/workflow/pipeline/UseCaseSummary;Ljava/lang/String;ZJILjava/util/List;Lio/liquidsoftware/workflow/pipeline/RootErrorInfo;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lio/liquidsoftware/workflow/pipeline/UseCaseSummary;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCorrelationId ()Ljava/lang/String;
 	public final fun getDuration-UwyO8pc ()J
 	public final fun getEventsCount ()I
 	public final fun getExecutions ()Ljava/util/List;
 	public final fun getLaunchedFailures ()Ljava/util/List;
-	public final fun getRootError ()Lio/liquidsoftware/workflow/RootErrorInfo;
+	public final fun getRootError ()Lio/liquidsoftware/workflow/pipeline/RootErrorInfo;
 	public final fun getSucceeded ()Z
 	public final fun getUseCaseName ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
-	public final fun withErrorMessages ()Lio/liquidsoftware/workflow/UseCaseSummary;
+	public final fun withErrorMessages ()Lio/liquidsoftware/workflow/pipeline/UseCaseSummary;
 }
 
-public final class io/liquidsoftware/workflow/Workflow {
+public final class io/liquidsoftware/workflow/pipeline/Workflow {
 	public final fun getId ()Ljava/lang/String;
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class io/liquidsoftware/workflow/WorkflowCompositionException : java/lang/IllegalStateException {
+public final class io/liquidsoftware/workflow/pipeline/WorkflowCompositionException : java/lang/IllegalStateException {
 	public fun <init> (Ljava/lang/String;)V
 }
 
-public final class io/liquidsoftware/workflow/WorkflowContext {
-	public static final field Companion Lio/liquidsoftware/workflow/WorkflowContext$Companion;
-	public fun <init> ()V
-	public final fun contains (Lio/liquidsoftware/workflow/Key;)Z
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun get (Lio/liquidsoftware/workflow/Key;)Ljava/lang/Object;
-	public fun hashCode ()I
-	public final fun plus (Lio/liquidsoftware/workflow/WorkflowContext;)Lio/liquidsoftware/workflow/WorkflowContext;
-	public fun toString ()Ljava/lang/String;
-	public final fun with (Lio/liquidsoftware/workflow/Key;Ljava/lang/Object;)Lio/liquidsoftware/workflow/WorkflowContext;
+public abstract interface annotation class io/liquidsoftware/workflow/pipeline/WorkflowDsl : java/lang/annotation/Annotation {
 }
 
-public final class io/liquidsoftware/workflow/WorkflowContext$Companion {
-	public final fun getCORRELATION_ID ()Lio/liquidsoftware/workflow/Key;
-	public final fun getLAUNCHED_FAILURES ()Lio/liquidsoftware/workflow/Key;
-	public final fun of ([Lio/liquidsoftware/workflow/Key$Entry;)Lio/liquidsoftware/workflow/WorkflowContext;
-}
-
-public abstract interface annotation class io/liquidsoftware/workflow/WorkflowDsl : java/lang/annotation/Annotation {
-}
-
-public final class io/liquidsoftware/workflow/WorkflowExecution {
+public final class io/liquidsoftware/workflow/pipeline/WorkflowExecution {
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;Ljava/time/Instant;JZLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
@@ -286,8 +376,8 @@ public final class io/liquidsoftware/workflow/WorkflowExecution {
 	public final fun component4 ()Ljava/time/Instant;
 	public final fun component5-UwyO8pc ()J
 	public final fun component6 ()Z
-	public final fun copy-myKFqkg (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;Ljava/time/Instant;JZ)Lio/liquidsoftware/workflow/WorkflowExecution;
-	public static synthetic fun copy-myKFqkg$default (Lio/liquidsoftware/workflow/WorkflowExecution;Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;Ljava/time/Instant;JZILjava/lang/Object;)Lio/liquidsoftware/workflow/WorkflowExecution;
+	public final fun copy-myKFqkg (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;Ljava/time/Instant;JZ)Lio/liquidsoftware/workflow/pipeline/WorkflowExecution;
+	public static synthetic fun copy-myKFqkg$default (Lio/liquidsoftware/workflow/pipeline/WorkflowExecution;Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;Ljava/time/Instant;JZILjava/lang/Object;)Lio/liquidsoftware/workflow/pipeline/WorkflowExecution;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getDuration-UwyO8pc ()J
 	public final fun getEndTime ()Ljava/time/Instant;
@@ -299,39 +389,39 @@ public final class io/liquidsoftware/workflow/WorkflowExecution {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class io/liquidsoftware/workflow/WorkflowKt {
-	public static final fun guard (Ljava/lang/String;Lkotlin/jvm/functions/Function3;)Lio/liquidsoftware/workflow/Workflow;
-	public static final fun invoke (Lio/liquidsoftware/workflow/Workflow;Ljava/lang/Object;Lio/liquidsoftware/workflow/WorkflowContext;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun invoke$default (Lio/liquidsoftware/workflow/Workflow;Ljava/lang/Object;Lio/liquidsoftware/workflow/WorkflowContext;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
-	public static final fun mapError (Lio/liquidsoftware/workflow/Workflow;Lkotlin/jvm/functions/Function1;)Lio/liquidsoftware/workflow/Workflow;
-	public static final fun mapInput (Lio/liquidsoftware/workflow/Workflow;Lkotlin/jvm/functions/Function1;)Lio/liquidsoftware/workflow/Workflow;
-	public static final fun mapOutput (Lio/liquidsoftware/workflow/Workflow;Lkotlin/jvm/functions/Function1;)Lio/liquidsoftware/workflow/Workflow;
-	public static final fun recover (Lio/liquidsoftware/workflow/Workflow;Lkotlin/jvm/functions/Function4;)Lio/liquidsoftware/workflow/Workflow;
-	public static final fun retry (Lio/liquidsoftware/workflow/Workflow;Larrow/resilience/Schedule;)Lio/liquidsoftware/workflow/Workflow;
-	public static final fun timeout-8Mi8wO0 (Lio/liquidsoftware/workflow/Workflow;JLkotlin/jvm/functions/Function0;)Lio/liquidsoftware/workflow/Workflow;
-	public static final fun workflow (Ljava/lang/String;Lkotlin/jvm/functions/Function3;)Lio/liquidsoftware/workflow/Workflow;
+public final class io/liquidsoftware/workflow/pipeline/WorkflowKt {
+	public static final fun guard (Ljava/lang/String;Lkotlin/jvm/functions/Function3;)Lio/liquidsoftware/workflow/pipeline/Workflow;
+	public static final fun invoke (Lio/liquidsoftware/workflow/pipeline/Workflow;Ljava/lang/Object;Lio/liquidsoftware/workflow/UseCaseContext;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun invoke$default (Lio/liquidsoftware/workflow/pipeline/Workflow;Ljava/lang/Object;Lio/liquidsoftware/workflow/UseCaseContext;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static final fun mapError (Lio/liquidsoftware/workflow/pipeline/Workflow;Lkotlin/jvm/functions/Function1;)Lio/liquidsoftware/workflow/pipeline/Workflow;
+	public static final fun mapInput (Lio/liquidsoftware/workflow/pipeline/Workflow;Lkotlin/jvm/functions/Function1;)Lio/liquidsoftware/workflow/pipeline/Workflow;
+	public static final fun mapOutput (Lio/liquidsoftware/workflow/pipeline/Workflow;Lkotlin/jvm/functions/Function1;)Lio/liquidsoftware/workflow/pipeline/Workflow;
+	public static final fun recover (Lio/liquidsoftware/workflow/pipeline/Workflow;Lkotlin/jvm/functions/Function4;)Lio/liquidsoftware/workflow/pipeline/Workflow;
+	public static final fun retry (Lio/liquidsoftware/workflow/pipeline/Workflow;Larrow/resilience/Schedule;)Lio/liquidsoftware/workflow/pipeline/Workflow;
+	public static final fun timeout-8Mi8wO0 (Lio/liquidsoftware/workflow/pipeline/Workflow;JLkotlin/jvm/functions/Function0;)Lio/liquidsoftware/workflow/pipeline/Workflow;
+	public static final fun workflow (Ljava/lang/String;Lkotlin/jvm/functions/Function3;)Lio/liquidsoftware/workflow/pipeline/Workflow;
 }
 
-public final class io/liquidsoftware/workflow/WorkflowResult {
-	public fun <init> (Ljava/lang/Object;Ljava/util/List;Lio/liquidsoftware/workflow/WorkflowContext;)V
-	public synthetic fun <init> (Ljava/lang/Object;Ljava/util/List;Lio/liquidsoftware/workflow/WorkflowContext;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+public final class io/liquidsoftware/workflow/pipeline/WorkflowResult {
+	public fun <init> (Ljava/lang/Object;Ljava/util/List;Lio/liquidsoftware/workflow/UseCaseContext;)V
+	public synthetic fun <init> (Ljava/lang/Object;Ljava/util/List;Lio/liquidsoftware/workflow/UseCaseContext;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/Object;
 	public final fun component2 ()Ljava/util/List;
-	public final fun component3 ()Lio/liquidsoftware/workflow/WorkflowContext;
-	public final fun copy (Ljava/lang/Object;Ljava/util/List;Lio/liquidsoftware/workflow/WorkflowContext;)Lio/liquidsoftware/workflow/WorkflowResult;
-	public static synthetic fun copy$default (Lio/liquidsoftware/workflow/WorkflowResult;Ljava/lang/Object;Ljava/util/List;Lio/liquidsoftware/workflow/WorkflowContext;ILjava/lang/Object;)Lio/liquidsoftware/workflow/WorkflowResult;
+	public final fun component3 ()Lio/liquidsoftware/workflow/UseCaseContext;
+	public final fun copy (Ljava/lang/Object;Ljava/util/List;Lio/liquidsoftware/workflow/UseCaseContext;)Lio/liquidsoftware/workflow/pipeline/WorkflowResult;
+	public static synthetic fun copy$default (Lio/liquidsoftware/workflow/pipeline/WorkflowResult;Ljava/lang/Object;Ljava/util/List;Lio/liquidsoftware/workflow/UseCaseContext;ILjava/lang/Object;)Lio/liquidsoftware/workflow/pipeline/WorkflowResult;
 	public fun equals (Ljava/lang/Object;)Z
-	public final fun getContext ()Lio/liquidsoftware/workflow/WorkflowContext;
+	public final fun getContext ()Lio/liquidsoftware/workflow/UseCaseContext;
 	public final fun getEvents ()Ljava/util/List;
 	public final fun getState ()Ljava/lang/Object;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract interface class io/liquidsoftware/workflow/WorkflowState {
+public abstract interface class io/liquidsoftware/workflow/pipeline/WorkflowState {
 }
 
-public final class io/liquidsoftware/workflow/WorkflowStepScope : arrow/core/raise/Raise {
+public final class io/liquidsoftware/workflow/pipeline/WorkflowStepScope : arrow/core/raise/Raise {
 	public fun bind (Larrow/core/Either;)Ljava/lang/Object;
 	public fun bind (Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
 	public fun bind (Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -340,7 +430,7 @@ public final class io/liquidsoftware/workflow/WorkflowStepScope : arrow/core/rai
 	public fun bindAll-1TN0_VU (Ljava/util/Set;)Ljava/util/Set;
 	public fun bindAll-vcjLgH4 (Ljava/util/List;)Ljava/util/List;
 	public final fun emit (Lio/liquidsoftware/workflow/Event;)V
-	public final fun getContext ()Lio/liquidsoftware/workflow/WorkflowContext;
+	public final fun getContext ()Lio/liquidsoftware/workflow/UseCaseContext;
 	public fun invoke (Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
 	public fun invoke (Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun raise (Ljava/lang/Object;)Ljava/lang/Void;

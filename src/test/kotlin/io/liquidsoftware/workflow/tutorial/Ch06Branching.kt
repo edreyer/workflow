@@ -1,14 +1,16 @@
+@file:Suppress("DEPRECATION")
+
 package io.liquidsoftware.workflow.tutorial.ch06
 
 import arrow.core.Either
 import io.liquidsoftware.workflow.Failure
 import io.liquidsoftware.workflow.UseCase
-import io.liquidsoftware.workflow.Workflow
-import io.liquidsoftware.workflow.useCase
-import io.liquidsoftware.workflow.workflow
-import kotlinx.coroutines.test.runTest
+import io.liquidsoftware.workflow.pipeline.Workflow
+import io.liquidsoftware.workflow.pipeline.useCase
+import io.liquidsoftware.workflow.pipeline.workflow
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.test.runTest
 
 // Tutorial chapter 6: docs/tutorial/06-branching.md
 

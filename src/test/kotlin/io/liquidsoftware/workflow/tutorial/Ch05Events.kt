@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package io.liquidsoftware.workflow.tutorial.ch05
 
 import arrow.core.Either
@@ -5,15 +7,15 @@ import io.liquidsoftware.workflow.BaseEvent
 import io.liquidsoftware.workflow.Event
 import io.liquidsoftware.workflow.Failure
 import io.liquidsoftware.workflow.UseCase
-import io.liquidsoftware.workflow.Workflow
-import io.liquidsoftware.workflow.lastEvent
-import io.liquidsoftware.workflow.invoke
-import io.liquidsoftware.workflow.useCase
-import io.liquidsoftware.workflow.workflow
-import kotlinx.coroutines.test.runTest
+import io.liquidsoftware.workflow.pipeline.Workflow
+import io.liquidsoftware.workflow.pipeline.invoke
+import io.liquidsoftware.workflow.pipeline.lastEvent
+import io.liquidsoftware.workflow.pipeline.useCase
+import io.liquidsoftware.workflow.pipeline.workflow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlinx.coroutines.test.runTest
 
 // Tutorial chapter 5: docs/tutorial/05-events.md
 

@@ -1,18 +1,20 @@
+@file:Suppress("DEPRECATION")
+
 package io.liquidsoftware.workflow.tutorial.ch11
 
 import arrow.core.Either
 import arrow.core.raise.ensure
 import io.liquidsoftware.workflow.Failure
-import io.liquidsoftware.workflow.Pipeline
 import io.liquidsoftware.workflow.UseCase
-import io.liquidsoftware.workflow.UseCaseSummary
-import io.liquidsoftware.workflow.pipeline
-import io.liquidsoftware.workflow.useCase
-import io.liquidsoftware.workflow.useCaseConfig
-import kotlinx.coroutines.test.runTest
+import io.liquidsoftware.workflow.pipeline.Pipeline
+import io.liquidsoftware.workflow.pipeline.UseCaseSummary
+import io.liquidsoftware.workflow.pipeline.pipeline
+import io.liquidsoftware.workflow.pipeline.useCase
+import io.liquidsoftware.workflow.pipeline.useCaseConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
 
 // Tutorial chapter 11: docs/tutorial/11-sub-pipelines.md
 

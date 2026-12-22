@@ -1,12 +1,17 @@
-package io.liquidsoftware.workflow
+@file:Suppress("DEPRECATION")
+
+package io.liquidsoftware.workflow.pipeline
 
 import arrow.core.Either
 import arrow.resilience.Schedule
-import kotlinx.coroutines.test.runTest
+import io.liquidsoftware.workflow.Event
+import io.liquidsoftware.workflow.Failure
+import io.liquidsoftware.workflow.UseCase
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.test.runTest
 
 /**
  * Every step combinator wrapped around every other, to check that none of them hides what another

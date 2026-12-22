@@ -1,6 +1,7 @@
 @file:MustUseReturnValues
+@file:Suppress("DEPRECATION")
 
-package io.liquidsoftware.workflow
+package io.liquidsoftware.workflow.pipeline
 
 import arrow.core.Either
 import arrow.core.Some
@@ -9,13 +10,16 @@ import arrow.core.raise.Raise
 import arrow.core.raise.either
 import arrow.resilience.Schedule
 import arrow.resilience.retry
+import io.liquidsoftware.workflow.Event
+import io.liquidsoftware.workflow.Failure
+import io.liquidsoftware.workflow.UseCaseContext
+import java.time.Instant
+import kotlin.time.Duration
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withTimeoutOrNull
-import java.time.Instant
-import kotlin.time.Duration
-import kotlin.time.TimeSource
 
 /**
  * Marks the receivers of the workflow DSL so a nested block cannot silently call a member of an
@@ -77,6 +81,7 @@ public class Workflow<in I, out O, out E> internal constructor(
  *
  * @param id Stable identifier used in execution history, logs, and summaries.
  */
+@Deprecated(PIPELINE_DEPRECATED)
 public fun <I, O, E> workflow(
   id: String,
   block: suspend WorkflowStepScope<E>.(input: I) -> O,
@@ -94,6 +99,7 @@ public fun <I, O, E> workflow(
  *
  * @param id Stable identifier used in execution history, logs, and summaries.
  */
+@Deprecated(PIPELINE_DEPRECATED)
 public fun <I, E> guard(
   id: String,
   block: suspend WorkflowStepScope<E>.(input: I) -> Unit,
@@ -257,7 +263,7 @@ internal suspend fun <I, O, E> WorkflowStepScope<E>.runInside(workflow: Workflow
  */
 public suspend operator fun <I, O, E> Workflow<I, O, E>.invoke(
   input: I,
-  context: WorkflowContext = WorkflowContext(),
+  context: UseCaseContext = UseCaseContext(),
 ): Either<Failure<E>, WorkflowResult<O>> = runStep(input, context, ExecutionRecorder())
 
 /**
@@ -275,14 +281,14 @@ public class WorkflowStepScope<in E> private constructor(
   /** Whether raised errors are converted, as inside [mapError], rather than wrapped as they are. */
   private val convertsErrors: Boolean,
   /** Request metadata the use case was invoked with, such as a correlation ID. */
-  public val context: WorkflowContext,
+  public val context: UseCaseContext,
   internal val recorder: ExecutionRecorder,
   private val events: EventBuffer,
   private val onBranchSuccess: ((WorkflowResult<*>) -> Unit)?,
 ) : Raise<E> {
   internal constructor(
     failures: Raise<Failure<Any?>>,
-    context: WorkflowContext,
+    context: UseCaseContext,
     recorder: ExecutionRecorder,
     onBranchSuccess: ((WorkflowResult<*>) -> Unit)? = null,
   ) : this(failures, { failures.raise(recorder.raised(it)) }, false, context, recorder, EventBuffer(), onBranchSuccess)
@@ -424,7 +430,7 @@ internal class ExecutionRecorder private constructor(
  */
 internal suspend fun <I, O, E> Workflow<I, O, E>.runStep(
   input: I,
-  context: WorkflowContext,
+  context: UseCaseContext,
   recorder: ExecutionRecorder,
   onBranchSuccess: ((WorkflowResult<*>) -> Unit)? = null,
 ): Either<Failure<E>, WorkflowResult<O>> {

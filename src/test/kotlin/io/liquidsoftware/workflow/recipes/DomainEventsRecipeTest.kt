@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package io.liquidsoftware.workflow.recipes.events
 
 import arrow.core.Either
@@ -6,12 +8,12 @@ import io.liquidsoftware.workflow.BaseEvent
 import io.liquidsoftware.workflow.Event
 import io.liquidsoftware.workflow.Failure
 import io.liquidsoftware.workflow.UseCase
-import io.liquidsoftware.workflow.useCase
-import io.liquidsoftware.workflow.workflow
-import kotlinx.coroutines.test.runTest
+import io.liquidsoftware.workflow.pipeline.useCase
+import io.liquidsoftware.workflow.pipeline.workflow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlinx.coroutines.test.runTest
 
 // Recipe: docs/recipes/domain-events.md
 

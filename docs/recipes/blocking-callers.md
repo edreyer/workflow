@@ -15,7 +15,7 @@ Use `runBlocking` at the edge, once per request:
 
 ```kotlin
 fun placeOrderBlocking(command: PlaceOrder, requestId: String): Either<ApiError, OrderDto> =
-  runBlocking { placeOrder(command, WorkflowContext.of(WorkflowContext.CORRELATION_ID to requestId)) }
+  runBlocking { placeOrder(command, UseCaseContext.of(UseCaseContext.CORRELATION_ID to requestId)) }
 ```
 
 The calling thread waits while the use case runs; its steps, parallel branches and

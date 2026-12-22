@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package io.liquidsoftware.workflow.tutorial.ch14
 
 import arrow.core.Either
@@ -8,26 +10,26 @@ import arrow.core.raise.ensure
 import arrow.resilience.Schedule
 import io.liquidsoftware.workflow.BaseEvent
 import io.liquidsoftware.workflow.Failure
-import io.liquidsoftware.workflow.Pipeline
 import io.liquidsoftware.workflow.UseCase
-import io.liquidsoftware.workflow.UseCaseConfig
-import io.liquidsoftware.workflow.UseCaseSummary
-import io.liquidsoftware.workflow.Workflow
-import io.liquidsoftware.workflow.WorkflowContext
-import io.liquidsoftware.workflow.mapError
-import io.liquidsoftware.workflow.mapInput
-import io.liquidsoftware.workflow.pipeline
-import io.liquidsoftware.workflow.retry
-import io.liquidsoftware.workflow.timeout
-import io.liquidsoftware.workflow.useCase
-import io.liquidsoftware.workflow.useCaseConfig
-import io.liquidsoftware.workflow.workflow
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.test.runTest
+import io.liquidsoftware.workflow.UseCaseContext
+import io.liquidsoftware.workflow.pipeline.Pipeline
+import io.liquidsoftware.workflow.pipeline.UseCaseConfig
+import io.liquidsoftware.workflow.pipeline.UseCaseSummary
+import io.liquidsoftware.workflow.pipeline.Workflow
+import io.liquidsoftware.workflow.pipeline.mapError
+import io.liquidsoftware.workflow.pipeline.mapInput
+import io.liquidsoftware.workflow.pipeline.pipeline
+import io.liquidsoftware.workflow.pipeline.retry
+import io.liquidsoftware.workflow.pipeline.timeout
+import io.liquidsoftware.workflow.pipeline.useCase
+import io.liquidsoftware.workflow.pipeline.useCaseConfig
+import io.liquidsoftware.workflow.pipeline.workflow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.test.runTest
 
 // Tutorial chapter 14: docs/tutorial/14-putting-it-together.md
 
@@ -210,7 +212,7 @@ class PlaceOrderUseCase(services: Services, config: UseCaseConfig) :
 // A caller depends on the UseCase type, not on how it is built.
 class OrderController(private val placeOrder: UseCase<PlaceOrder, ApiError, OrderDto>) {
   suspend fun post(command: PlaceOrder, requestId: String): Pair<Int, Any> =
-    placeOrder(command, WorkflowContext.of(WorkflowContext.CORRELATION_ID to requestId)).fold(
+    placeOrder(command, UseCaseContext.of(UseCaseContext.CORRELATION_ID to requestId)).fold(
       ifLeft = { error -> error.status to error.code },
       ifRight = { dto -> 201 to dto },
     )

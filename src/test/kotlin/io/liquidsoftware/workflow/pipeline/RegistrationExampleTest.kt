@@ -1,12 +1,19 @@
-package io.liquidsoftware.workflow
+@file:Suppress("DEPRECATION")
+
+package io.liquidsoftware.workflow.pipeline
 
 import arrow.core.Either
 import arrow.core.raise.ensure
-import kotlinx.coroutines.test.runTest
+import io.liquidsoftware.workflow.BaseEvent
+import io.liquidsoftware.workflow.Failure
+import io.liquidsoftware.workflow.Key
+import io.liquidsoftware.workflow.UseCase
+import io.liquidsoftware.workflow.UseCaseContext
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlinx.coroutines.test.runTest
 
 /** Registration, use case delegation and context examples from docs/guide.md. */
 class RegistrationExampleTest {
@@ -104,7 +111,7 @@ class RegistrationExampleTest {
         .result { it }
     }
 
-    assertEquals(Either.Right(90), price(Order(100), WorkflowContext.of(tenantKey to "acme")))
+    assertEquals(Either.Right(90), price(Order(100), UseCaseContext.of(tenantKey to "acme")))
     assertEquals(Either.Right(100), price(Order(100)))
   }
 }
