@@ -6,6 +6,7 @@ import arrow.core.Either
 import arrow.core.raise.DelicateRaiseApi
 import arrow.core.raise.Raise
 import arrow.core.raise.RaiseCancellationException
+import arrow.core.raise.either
 import arrow.core.raise.fold
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -22,7 +23,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.slf4j.LoggerFactory
 import org.slf4j.MDC
 import java.time.Instant
-import java.util.IdentityHashMap
 import kotlin.time.Duration
 import kotlin.time.TimeSource
 
@@ -36,10 +36,9 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
   private val steps = SharedList<StepRun>()
   private val undos = SharedList<suspend () -> Unit>()
   private val launchedFailures = SharedList<String>()
-  private val stepsBehind = IdentityHashMap<Throwable, String>()
   private val started = TimeSource.Monotonic.markNow()
   private lateinit var launched: CoroutineScope
-  private var failedStep: String? = null
+  private var stoppedBy: Throwable? = null
 
   suspend fun <E, O> execute(body: suspend (Raise<E>, UseCaseScope) -> O): Either<Failure<E>, O> {
     log.debug("UseCase started name={}", name)
@@ -52,9 +51,9 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
             coroutineScope {
               launched = this
               runCatching { body(this@fold, UseCaseScope(this@UseCaseRun)) }.onFailure { failure ->
-                failedStep = stepBehind(failure)
+                stoppedBy = failure
                 // Once cancelled, this scope throws its own exception and drops what the body threw while cleaning up.
-                if (!isActive && failure !is CancellationException) logCrash(failedStep, failure)
+                if (!isActive && failure !is CancellationException) logCrash(stepBehind(failure), failure)
                 undoAll()
               }
             }.getOrThrow()
@@ -74,7 +73,7 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
       }
       Either.Left(Failure.Unexpected(ex)) // The body's own withTimeout ran out, not the caller's.
     } catch (fatal: Throwable) { // Arrow leaves errors such as OutOfMemoryError to the caller.
-      logCrash(failedStep, fatal)
+      logCrash(stepBehind(fatal), fatal)
       finish(Outcome.Crashed, Failure.Unexpected(fatal))
       throw fatal
     }
@@ -86,7 +85,7 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
       is Either.Left -> when (val failure = result.value) {
         is Failure.Raised -> finish(Outcome.Failed, failure)
         is Failure.Unexpected -> {
-          logCrash(failedStep, failure.cause)
+          logCrash(stepBehind(failure.cause), failure.cause)
           finish(Outcome.Crashed, failure)
         }
       }
@@ -94,24 +93,41 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
     return result
   }
 
-  suspend fun <A> record(step: String, block: suspend () -> A): A {
+  suspend fun <A> record(step: String, parent: String?, block: suspend () -> A): A {
     val startedAt = Instant.now()
     val mark = TimeSource.Monotonic.markNow()
     var outcome = Outcome.Succeeded
+    var failure: Failure<Any?>? = null
+    var thrown: Throwable? = null
     try {
-      return block()
-    } catch (failure: Throwable) {
-      outcome = when {
-        !currentCoroutineContext().isActive -> Outcome.Cancelled
-        failure.isRaised() -> Outcome.Failed
-        else -> Outcome.Crashed
+      return block().also { value ->
+        if (value is Either.Left<*>) {
+          outcome = Outcome.Failed
+          failure = Failure.Raised(value.value)
+        }
       }
-      // A step inside another one sees the failure first and keeps the blame.
-      val _ = synchronized(stepsBehind) { stepsBehind.putIfAbsent(failure, step) }
-      throw failure
+    } catch (ex: Throwable) {
+      thrown = ex
+      when {
+        !currentCoroutineContext().isActive -> outcome = Outcome.Cancelled
+        ex.isRaised() -> outcome = Outcome.Failed // Arrow doesn't tell which error it was. If nobody handles it, finish() can.
+        else -> {
+          outcome = Outcome.Crashed
+          failure = Failure.Unexpected(ex)
+        }
+      }
+      throw ex
     } finally {
-      steps.add(StepRun(step, outcome, startedAt, mark.elapsedNow()))
+      steps.add(StepRun(step, parent, outcome, startedAt, mark.elapsedNow(), failure, thrown))
     }
+  }
+
+  /**
+   * Runs a step whose error can't reach the use case, because it is launched or an undo. The error becomes a value, for
+   * [record] to see. The inner scope keeps a step that cancels its own job from ending the caller unreported.
+   */
+  private suspend fun recordApart(step: String, block: suspend (Raise<Any?>) -> Any?): Either<Any?, Any?> = record(step, parent = null) {
+    coroutineScope { either { block(this).also { if (it is Either.Left<*>) raise(it.value) } } }
   }
 
   /** Runs every block at once and fails with the first failure in their order. */
@@ -142,35 +158,34 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
     }
   }
 
-  fun undoLater(step: String, undo: suspend () -> Unit) {
+  fun undoLater(step: String, undo: suspend (Raise<Any?>) -> Any?) {
     undos.add {
       try {
-        record("undo $step", undo)
+        val result = recordApart("undo $step", undo)
+        if (result is Either.Left) {
+          log.error("UseCase undo raised an error name={} step={} errorType={}", name, step, Failure.Raised(result.value).typeName)
+        }
       } catch (failure: Throwable) {
-        if (failure.isRaised()) log.error("UseCase undo raised an error name={} step={}", name, step)
-        else logCrash("undo $step", failure)
+        logCrash("undo $step", failure)
       }
     }
   }
 
-  fun launch(step: String, timeout: Duration?, block: suspend () -> Unit) {
+  fun launch(step: String, timeout: Duration?, block: suspend (Raise<Any?>) -> Any?) {
     val _ = launched.launch {
-      // The inner scope keeps a step that cancels its own job from ending this coroutine unreported.
-      val work: suspend () -> Unit = { record(step) { coroutineScope { block() } } }
-      val finished = try {
-        if (timeout == null) work() else withTimeoutOrNull(timeout) { work() }
+      val result = try {
+        if (timeout == null) recordApart(step, block) else withTimeoutOrNull(timeout) { recordApart(step, block) }
       } catch (failure: Throwable) {
         if (!isActive && failure is CancellationException) throw failure
-        if (!failure.isRaised()) logCrash(step, failure)
+        logCrash(step, failure)
         null
       }
-      if (finished == null) launchedFailures.add(step)
+      if (result !is Either.Right) launchedFailures.add(step)
     }
   }
 
-  // Coroutines can rethrow a copy of an exception, with the original as its cause.
-  private fun stepBehind(failure: Throwable): String? =
-    synchronized(stepsBehind) { stepsBehind[failure] ?: failure.cause?.let { stepsBehind[it] } }
+  // A step inside another one ends first and keeps the blame.
+  private fun stepBehind(failure: Throwable?): String? = steps.snapshot().firstOrNull { it.endedBy(failure) }?.name
 
   private suspend fun undoAll() = withContext(NonCancellable) {
     undos.drain().asReversed().forEach { undo -> undo() }
@@ -178,13 +193,14 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
 
   private fun finish(outcome: Outcome, failure: Failure<Any?>?) {
     val ran = steps.snapshot()
+    ran.filter { it.failure == null && it.endedBy(stoppedBy) }.forEach { it.failure = failure }
     val summary = UseCaseSummary(
       useCaseName = name,
       outcome = outcome,
       duration = started.elapsedNow(),
       steps = ran,
       // Parallel and launched steps are cancelled one by one, without an exception that reaches the body.
-      stoppedAt = failedStep ?: if (outcome == Outcome.Cancelled) ran.lastOrNull { it.outcome == outcome }?.name else null,
+      stoppedAt = stepBehind(stoppedBy) ?: if (outcome == Outcome.Cancelled) ran.lastOrNull { it.outcome == outcome }?.name else null,
       failure = failure,
       eventsCount = events.snapshot().size,
       launchedFailures = launchedFailures.snapshot(),

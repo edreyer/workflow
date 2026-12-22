@@ -25,6 +25,8 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -227,6 +229,16 @@ class UseCaseTest {
     assertEquals(500, summaries.last().steps.size)
     assertEquals(Either.Left(Failure.Raised(OrderError.SoldOut)), run(500))
     assertEquals("reserve", summaries.last().stoppedAt)
+  }
+
+  @Test
+  fun `a step can emit to a flow around the use case`() = runTest {
+    val progress = flow {
+      val run = useCase<_, Nothing, _>("PlaceOrder") { _: Unit -> step("price-items") { step("price-item") { this@flow.emit("half") } } }
+      emit(run(Unit).isRight())
+    }
+
+    assertEquals(listOf("half", true), progress.toList())
   }
 
   @Test

@@ -68,7 +68,7 @@ class Customers(private val known: Map<String, Customer>) {
 }
 ```
 
-If a function returns an `Either`, call `bind()` inside the step: `step("save-order") { orders.save(order).bind() }`. Without `bind()`, the error is just a value. The step counts as succeeded and the use case goes on.
+If a function returns an `Either`, call `bind()` inside the step: `step("save-order") { orders.save(order).bind() }`. Without `bind()`, the error is just a value and the use case goes on. Only the [summary](#see-what-happened-in-production) shows that the step failed.
 
 The imports are the same in use cases and in your own functions. Take `raise`, `ensure`, `bind`, `withError` and the rest from `arrow.core.raise.context`. Take `recover` and `retry` from `io.liquidsoftware.workflow`, because Arrow doesn't have them there. The functions of the same names in `arrow.core.raise` are for code that extends `Raise`. Where one of them doesn't fit, the code doesn't compile.
 
@@ -143,7 +143,7 @@ suspend fun UseCaseScope.chargeCard(payments: Payments, command: PlaceOrder, tot
   }
 ```
 
-`payments.charge` raises a `PaymentError`. Arrow's `withError` turns it into an error of this use case.
+`payments.charge` raises a `PaymentError`. Arrow's `withError` turns it into an error of this use case. Do that inside the step, or the [summary](#see-what-happened-in-production) can't tell that the use case stopped there.
 
 A use case can also call another one, in a step: `priceOrder(command, context).bind()`. That's a run of its own, with its own summary. Once it has succeeded, a later failure in the outer use case doesn't undo its steps.
 
@@ -167,7 +167,7 @@ If one block fails, the others finish first, and then the use case fails with th
 launch("send-receipt", timeout = 5.seconds) { mailer.sendReceipt(customer.email, order) }
 ```
 
-If it fails or runs out of time, the use case still succeeds, and the [summary](#see-what-happened-in-production) lists the step in `launchedFailures`. The use case returns only when launched work has finished, so set a `timeout`, or a `launchTimeout` for all use cases in the config. Work that must happen, or that takes long, belongs in a queue or an [outbox](recipes/transactions.md#tell-other-systems).
+If it fails or runs out of time, the use case still succeeds, and the [summary](#see-what-happened-in-production) lists the step in `launchedFailures`. An error ends only this step, so the block can raise errors of any type. The use case returns only when launched work has finished, so set a `timeout`, or a `launchTimeout` for all use cases in the config. Work that must happen, or that takes long, belongs in a queue or an [outbox](recipes/transactions.md#tell-other-systems).
 
 ## Limit, retry and undo
 
@@ -194,7 +194,7 @@ suspend fun UseCaseScope.chargeCard(payments: Payments, command: PlaceOrder, tot
 
 **Retries.** `retry` runs its block again when the block raises an error and the schedule allows it. Around a step, each attempt is recorded. Inside a step, as here, the step is recorded once. A timeout doesn't tell you whether the payment went through, so pass a key that lets the provider recognize a repeated request, such as the order ID. To retry on an exception, use Arrow's other `retry`, from `arrow.resilience`, and name the exception's type: `Schedule.recurs<IOException>(2).retry { ... }`.
 
-**Undo.** When the use case fails, crashes or is cancelled after a step has succeeded, the step's `undo` runs with the value the step returned. Undos run one at a time, last step first. If one fails, that's logged and the others still run.
+**Undo.** When the use case fails, crashes or is cancelled after a step has succeeded, the step's `undo` runs with the value the step returned. Undos run one at a time, last step first. An undo can raise errors of any type. If one fails, that's logged and the others still run.
 
 ```kotlin
 val price = step("price-items") { catalog.price(command.items) }
@@ -244,7 +244,7 @@ java.sql.SQLException (message redacted)
     at com.example.Orders.save(Orders.kt:31)
 ```
 
-Exception messages can hold user data, so they are left out. If yours are safe, set `logExceptionMessages(true)` in the config. Exceptions that don't change the result, such as in launched work or an undo, are logged too. Errors you raise are not logged, because they are part of normal operation. Neither are exceptions that your own code catches or retries. The summary still lists those steps as `Crashed`.
+Exception messages can hold user data, so they are left out. If yours are safe, set `logExceptionMessages(true)` in the config. Exceptions that don't change the result, such as in launched work or an undo, are logged too. Errors you raise are part of normal operation and aren't logged, unless an undo raises one. Then the log has its class name. Exceptions that your own code catches or retries aren't logged either, but the summary still lists those steps as `Crashed`.
 
 **Every run** is logged at DEBUG:
 
@@ -259,10 +259,10 @@ Add your own values with `logField("items", command.items.size)`. The log contai
 | Property | What it tells |
 |---|---|
 | `outcome` | `Succeeded`, `Failed` (you raised an error), `Crashed` (an exception) or `Cancelled` (the caller gave up) |
-| `duration`, `steps` | How long the use case and each of its steps took, and how each step ended |
+| `duration`, `steps` | How long the use case and each of its steps took, and how each step ended. A step inside another one has that step as its `parent`, whose time includes it. |
 | `stoppedAt`, `errorType` | The step where it stopped, and the class name of the error or exception |
 | `failure` | The error or exception itself, which can hold user data |
-| `launchedFailures` | Names of launched steps that failed or ran out of time |
+| `launchedFailures` | Names of launched steps that failed or ran out of time. Each step in `steps` has its own `failure`. |
 | `eventsCount`, `logFields`, `correlationId` | What the names say |
 
 The [metrics recipe](recipes/micrometer.md) has a complete listener.

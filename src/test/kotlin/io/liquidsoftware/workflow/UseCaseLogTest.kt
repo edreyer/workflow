@@ -102,6 +102,7 @@ class UseCaseLogTest {
   fun `raised errors and expired time limits of launched work are not crashes`() = runTest {
     val run = useCase("PlaceOrder") { token: String ->
       launch("receipt") { raise(Declined(token)) }
+      recover({ launch("points") { delay(5); raise(Declined(token)) } }) { _: Declined -> }
       launch("warehouse", timeout = 1.seconds) { awaitCancellation() }
       step("charge-card") { raise(Declined(token)) }
     }
@@ -157,7 +158,7 @@ class UseCaseLogTest {
     logged.list.clear()
     val _ = run("undo")
     assertEquals(
-      listOf("ERROR UseCase undo raised an error name=PlaceOrder step=reserve-stock", crash("undo charge-card"), crash("onSummary")),
+      listOf("ERROR UseCase undo raised an error name=PlaceOrder step=reserve-stock errorType=Declined", crash("undo charge-card"), crash("onSummary")),
       lines(),
     )
     logged.list.clear()

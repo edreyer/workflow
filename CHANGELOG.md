@@ -9,8 +9,8 @@ A simpler way to write use cases:
 - `useCase("PlaceOrder") { command -> ... }` now takes a block of ordinary Kotlin. `step("charge-card") { }` names a part of it for logs and summaries and returns its value, so use cases need no state classes, step objects or combinators. Reusable steps are extension functions on `UseCaseScope`. Arrow's typed errors work in and around steps. Import them from `arrow.core.raise.context`, plus `recover` and `retry` from this library.
 - `parallel` runs two or three blocks, or one block for each item of a list, at the same time.
 - `step(name, undo = { })` undoes finished steps in reverse order when the use case later fails, crashes or is cancelled.
-- `launch(name, timeout) { }` starts work that the outcome doesn't depend on.
-- `UseCaseSummary` tells `Succeeded`, `Failed`, `Crashed` and `Cancelled` apart, and listeners now hear about cancelled runs. `failure` holds the raised error or the exception.
+- `launch(name, timeout) { }` starts work that the outcome doesn't depend on. Launched work and undos can raise errors of any type, because the errors end only their own step.
+- `UseCaseSummary` tells `Succeeded`, `Failed`, `Crashed` and `Cancelled` apart, and listeners now hear about cancelled runs. `failure` holds the raised error or the exception, also for each step. A step inside another one names it as its `parent`.
 - `useCaseConfig { onEvents { } }` delivers the emitted events once a use case succeeds.
 - `WorkflowContext` is renamed to `UseCaseContext`. The old name is deprecated.
 - The pipeline DSL (`startWith`, `then`, `result`, `workflow` and the rest) moved to `io.liquidsoftware.workflow.pipeline` and is deprecated. The next release removes it.

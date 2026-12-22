@@ -79,31 +79,38 @@ public fun <I, E, R, O> useCase(
  *
  * All functions are safe to call from coroutines you start yourself, as long as they finish before the block does.
  */
-public class UseCaseScope internal constructor(private val run: UseCaseRun) {
+public class UseCaseScope internal constructor(private val run: UseCaseRun, private val inside: String? = null) {
   /** The request metadata the caller passed. */
   public val context: UseCaseContext get() = run.context
 
   /**
    * Runs [block] and returns its value. Its name, duration and outcome are recorded, and a failure inside it is
-   * reported as this step's. If the block gets an `Either`, call `bind()` on it there, or its error goes unnoticed.
+   * reported as this step's. If the block gets an `Either`, call `bind()` on it there. Without that, a `Left` is
+   * recorded as a failure of the step, but the use case goes on.
    *
    * @param name A stable name for logs and summaries. Do not include user or request data.
    */
-  public suspend fun <A> step(name: String, block: suspend () -> A): A = run.record(name, block)
+  public suspend fun <A> step(name: String, block: suspend UseCaseScope.() -> A): A =
+    run.record(name, parent = inside) { UseCaseScope(run, name).block() }
 
   /**
    * Runs [block] as a step that can be undone. If the use case later fails, crashes or is cancelled, [undo] runs with
    * the value the step returned.
    *
-   * Undos run in reverse order. One that throws is logged and does not stop the others. They run in this process only,
-   * so they do not survive a crash of the process, and a step that failed itself is not undone.
+   * Undos run in reverse order. One that fails is logged and does not stop the others. It can raise an error of any
+   * type, or return it in an `Either`. Undos run in this process only, so they do not survive a crash of the process,
+   * and a step that failed itself is not undone.
    *
    * @param name A stable name for logs and summaries. Do not include user or request data.
    */
   @IgnorableReturnValue
-  public suspend fun <A> step(name: String, undo: suspend (value: A) -> Unit, block: suspend () -> A): A {
-    val value = run.record(name, block)
-    run.undoLater(name) { undo(value) }
+  public suspend fun <A> step(
+    name: String,
+    undo: suspend context(Raise<Any?>) (value: A) -> Any?,
+    block: suspend UseCaseScope.() -> A,
+  ): A {
+    val value = run.record(name, parent = inside) { UseCaseScope(run, name).block() }
+    if (value !is Either.Left<*>) run.undoLater(name) { raise -> undo(raise, value) }
     return value
   }
 
@@ -149,14 +156,19 @@ public class UseCaseScope internal constructor(private val run: UseCaseRun) {
 
   /**
    * Starts a step the outcome does not depend on, such as an email. If it fails, the use case still succeeds, and the
-   * summary lists the step in [launchedFailures][UseCaseSummary.launchedFailures].
+   * summary lists the step in [launchedFailures][UseCaseSummary.launchedFailures]. The block can raise an error of any
+   * type, or return it in an `Either`, because the error ends only this step.
    *
    * The use case returns only once launched work has finished, so give anything that talks to the network a [timeout]
    * here or a [launchTimeout][UseCaseConfigBuilder.launchTimeout] in the config.
    */
-  public fun launch(name: String, timeout: Duration? = null, block: suspend () -> Unit) {
+  public fun <A> launch(
+    name: String,
+    timeout: Duration? = null,
+    block: suspend context(Raise<Any?>) UseCaseScope.() -> A,
+  ) {
     require(timeout == null || timeout.isPositive()) { "timeout must be positive, was $timeout" }
-    run.launch(name, timeout ?: run.config.launchTimeout, block)
+    run.launch(name, timeout ?: run.config.launchTimeout) { raise -> block(raise, UseCaseScope(run, name)) }
   }
 
   /**
