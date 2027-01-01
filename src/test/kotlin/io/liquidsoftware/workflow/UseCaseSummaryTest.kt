@@ -1,6 +1,7 @@
 package io.liquidsoftware.workflow
 
 import arrow.core.Either
+import arrow.core.raise.context.bind
 import arrow.core.raise.context.ensure
 import arrow.core.raise.context.raise
 import arrow.core.raise.context.withError
@@ -110,11 +111,11 @@ class UseCaseSummaryTest {
   @Test
   fun `a step knows the step it ran in`() = runTest {
     val inner = useCase<_, Nothing, _>("PriceOrder", config = config) { _: Unit -> step("price-items") { } }
-    val run = useCase<_, Nothing, _>("PlaceOrder", config = config) { _: Unit ->
-      val _ = step("outer") {
+    val run = useCase<_, Failure<Nothing>, _>("PlaceOrder", config = config) { _: Unit ->
+      step("outer") {
         parallel(listOf("one", "two")) { step(it) { step("inside-$it") { withContext(Dispatchers.Default) { delay(1) } } } }
         launch("email") { step("render") { } }
-        step("price-order") { inner(Unit) }
+        step("price-order") { inner(Unit).bind() }
       }
       step("last") { }
     }

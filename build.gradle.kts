@@ -61,6 +61,15 @@ kotlin {
   }
 }
 
+// The guide recommends these options for a forgotten bind(), so its examples must compile with them.
+tasks.compileTestKotlin {
+  compilerOptions.freeCompilerArgs.addAll(
+    "-Xreturn-value-checker=full",
+    "-Xwarning-level=RETURN_VALUE_NOT_USED:error",
+    "-Xwarning-level=RETURN_VALUE_NOT_USED_COERCION:error",
+  )
+}
+
 java {
   withSourcesJar()
 }

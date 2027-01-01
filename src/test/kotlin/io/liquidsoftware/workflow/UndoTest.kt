@@ -118,20 +118,6 @@ class UndoTest {
   }
 
   @Test
-  fun `a step that returns a Left failed, so it isn't undone`() = runTest {
-    val soldOut: Either<OrderError, Int> = Either.Left(OrderError.SoldOut)
-    val run = useCase("PlaceOrder", config = config) { _: Unit ->
-      step("charge-card", undo = { done += "never" }) { soldOut }
-      raise(OrderError.RefundRefused)
-    }
-
-    val _ = run(Unit)
-    assertEquals(emptyList(), done)
-    assertEquals(listOf("charge-card" to Outcome.Failed), summaries.single().steps.map { it.name to it.outcome })
-    assertEquals(Failure.Raised(OrderError.SoldOut), summaries.single().steps.single().failure)
-  }
-
-  @Test
   fun `a recovered failure undoes nothing until the use case itself fails`() = runTest {
     val run = useCase("PlaceOrder") { ok: Boolean ->
       recover({ step("reserve", undo = { done += "release" }) { }; raise(OrderError.SoldOut) }) { _: OrderError -> done += "handled" }

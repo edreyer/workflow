@@ -222,6 +222,7 @@ object Choices {
       OrderDto(command.orderId, total).also { step("save-order") { orders.save(it) } }
     }
 
+  @IgnorableReturnValue
   context(_: Raise<OrderError>)
   suspend fun UseCaseScope.chargeCard(payments: Payments, command: PlaceOrder, total: Long): String =
     step("charge-card") {
@@ -252,6 +253,7 @@ object Undo {
     .and(Schedule.recurs(2))
     .doWhile { error, _ -> error == PaymentError.Unavailable }
 
+  @IgnorableReturnValue
   context(_: Raise<OrderError>)
   suspend fun UseCaseScope.chargeCard(payments: Payments, command: PlaceOrder, total: Long): String =
     step("charge-card", undo = { chargeId -> payments.refund(chargeId) }) {

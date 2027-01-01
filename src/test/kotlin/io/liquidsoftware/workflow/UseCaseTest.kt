@@ -16,6 +16,7 @@ import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.fail
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
@@ -186,6 +187,27 @@ class UseCaseTest {
   }
 
   @Test
+  fun `a step that returns an Either throws, so a forgotten bind shows up on the first run`() = runTest {
+    val reserved: Either<OrderError, Int> = Either.Right(1)
+    val soldOut: Either<OrderError, Int> = Either.Left(OrderError.SoldOut)
+    val forgetful = mapOf<String, UseCase<Either<OrderError, Int>, Failure<OrderError>, String>>(
+      "a step" to useCase("Reserve", config = config) { stock -> val _ = step("reserve") { stock }; "done" },
+      "with an undo" to useCase("Reserve", config = config) { stock -> step("reserve", undo = { fail("undone") }) { stock }; "done" },
+      "in parallel" to useCase("Reserve", config = config) { stock -> parallel(listOf(1, 2)) { step("reserve") { stock } }; "done" },
+      "recovered" to useCase("Reserve", config = config) { stock -> recover({ step("reserve") { stock } }) { _: OrderError -> reserved }; "done" },
+    )
+
+    forgetful.forEach { (case, run) ->
+      listOf(reserved, soldOut).forEach { stock ->
+        val failure = assertIs<Failure.Unexpected>(run(stock).leftOrNull(), case)
+        assertEquals("Step reserve returned an Either. Call bind() on it inside the step.", failure.cause.message)
+        assertEquals("reserve", summaries.last().stoppedAt)
+        assertEquals("StepReturnedEitherException", summaries.last().errorType)
+      }
+    }
+  }
+
+  @Test
   fun `handlers nest in any order, and the nearest one gets the error`() = runTest {
     var attempts = 0
     val soldOut: Either<OrderError, Int> = Either.Left(OrderError.SoldOut)
@@ -266,6 +288,7 @@ class UseCaseTest {
   @Test
   fun `the correlation ID is in the MDC until the caller has its result`() = runTest {
     val seen = mutableListOf<String?>()
+    @IgnorableReturnValue
     fun look() = MDC.get("correlationId").also { seen += it }
     val config = useCaseConfig { onSummary { look() }; onEvents { look() } }
     val run = useCase("PriceOrder", errors = { _: Failure<OrderError> -> look() }, config = config) { quantity: Int ->

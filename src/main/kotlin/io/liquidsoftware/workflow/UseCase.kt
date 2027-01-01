@@ -85,13 +85,12 @@ public class UseCaseScope internal constructor(private val run: UseCaseRun, priv
 
   /**
    * Runs [block] and returns its value. Its name, duration and outcome are recorded, and a failure inside it is
-   * reported as this step's. If the block gets an `Either`, call `bind()` on it there. Without that, a `Left` is
-   * recorded as a failure of the step, but the use case goes on.
+   * reported as this step's. If the block gets an `Either`, call `bind()` on it there. A block that returns an `Either`
+   * crashes the use case, so that an error can't go unnoticed.
    *
    * @param name A stable name for logs and summaries. Do not include user or request data.
    */
-  public suspend fun <A> step(name: String, block: suspend UseCaseScope.() -> A): A =
-    run.record(name, parent = inside) { UseCaseScope(run, inside = it).block() }
+  public suspend fun <A> step(name: String, block: suspend UseCaseScope.() -> A): A = record(name, block)
 
   /**
    * Runs [block] as a step that can be undone. If the use case later fails, crashes or is cancelled, [undo] runs with
@@ -110,10 +109,15 @@ public class UseCaseScope internal constructor(private val run: UseCaseRun, priv
     undo: suspend context(Raise<Any?>) (value: A) -> Any?,
     block: suspend UseCaseScope.() -> A,
   ): A {
-    val value = run.record(name, parent = inside) { UseCaseScope(run, inside = it).block() }
-    if (value !is Either.Left<*>) run.undoLater(name) { raise -> undo(raise, value) }
+    val value = record(name, block)
+    run.undoLater(name) { raise -> undo(raise, value) }
     return value
   }
+
+  private suspend fun <A> record(name: String, block: suspend UseCaseScope.() -> A): A =
+    run.record(name, parent = inside) { step ->
+      UseCaseScope(run, inside = step).block().also { if (it is Either<*, *>) throw StepReturnedEitherException(name) }
+    }
 
   /**
    * Runs [block]. If it fails, undoes the steps it finished and drops the events it emitted before the failure goes on,
@@ -216,6 +220,10 @@ public class UseCaseScope internal constructor(private val run: UseCaseRun, priv
     run.fields.add(name to value)
   }
 }
+
+/** Its name says what's wrong also in a log without messages. */
+private class StepReturnedEitherException(step: String) :
+  IllegalStateException("Step $step returned an Either. Call bind() on it inside the step.")
 
 /** Controls what happens to parallel work when part of it fails. */
 public enum class ParallelErrorPolicy {
