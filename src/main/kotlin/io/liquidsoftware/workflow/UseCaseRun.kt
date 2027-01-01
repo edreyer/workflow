@@ -174,10 +174,10 @@ internal class UseCaseRun(private val name: String, val config: UseCaseConfig, v
 
   suspend fun emit(event: Event) = events.add(InAttempt(currentAttempt(), event))
 
-  suspend fun undoLater(step: String, undo: suspend (Raise<Any?>) -> Any?) {
+  suspend fun undoLater(step: String, undo: suspend (Raise<Any?>, StepRun) -> Any?) {
     undos.add(InAttempt(currentAttempt()) {
       try {
-        when (val result = recordApart(UNDO + step, config.undoTimeout) { raise, _ -> undo(raise) }) {
+        when (val result = recordApart(UNDO + step, config.undoTimeout, undo)) {
           null -> log.error("UseCase undo timed out name={} step={}", name, step)
           is Either.Left ->
             log.error("UseCase undo raised an error name={} step={} errorType={}", name, step, Failure.Raised(result.value).typeName)

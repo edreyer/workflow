@@ -5,6 +5,7 @@
 Breaking. See [the upgrade guide](docs/migrations/0.15.0.md).
 
 - A step whose block returns an `Either` now throws an exception, so a forgotten `bind()` shows up in the first test that runs the step. Before, the use case went on as if the step had worked, and only the summary showed a `Left` as a failed step.
+- Added `StepScope`, the type of a step's block. A repository function that declares `context(_: StepScope)` can't be called outside a step, so its work always shows up by name in logs and summaries. Undos have it as their receiver.
 - The guide lists [compiler options](docs/guide.md#tell-callers-how-it-can-fail) that fail the build for an `Either` that the code drops before the step returns. It also no longer says that the summary shows every step with a forgotten `bind()` as failed.
 
 ## 0.14.0 - 2027-01-01

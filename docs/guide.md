@@ -166,6 +166,17 @@ suspend fun UseCaseScope.chargeCard(payments: Payments, command: PlaceOrder, tot
 
 `payments.charge` raises a `PaymentError`. Arrow's `withError` turns it into an error of this use case. Do that inside the step, or the [summary](#see-what-happened-in-production) can't tell that the use case stopped there.
 
+Nothing stops a use case from calling a repository outside a step, where no log or summary names the work. To make the compiler insist on a step, let the repository ask for a `StepScope`, which only the block of a step has:
+
+```kotlin
+class CustomerStore(private val rows: Map<String, Customer>) {
+  context(_: StepScope)
+  suspend fun find(id: String): Customer? = rows[id]
+}
+```
+
+Now `step("load-customer") { customers.find(id) }` compiles, and `customers.find(id)` outside a step doesn't. Launched blocks and undos count as steps. Your own functions that call the repository ask for a `StepScope` too.
+
 A use case can also call another one, in a step: `priceOrder(command, context).bind()`. That's a run of its own, with its own summary. Once it has succeeded, a later failure in the outer use case doesn't undo its steps.
 
 ## Do things at the same time
@@ -351,6 +362,14 @@ Domain functions that raise errors need no use case. Arrow's `either` runs them:
 
 ```kotlin
 assertEquals(Either.Left(OrderError.UnknownCustomer), either<OrderError, _> { customers.find("eve") })
+```
+
+A function that asks for a `StepScope` needs a step in its test as well:
+
+```kotlin
+val find = useCase<String, Nothing, Customer?>("test") { id -> step("find") { customers.find(id) } }
+
+assertEquals(Either.Right(ada), find("ada"))
 ```
 
 Code that calls a use case can be tested with a lambda in its place:

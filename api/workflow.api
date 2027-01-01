@@ -81,6 +81,9 @@ public final class io/liquidsoftware/workflow/StepRun {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class io/liquidsoftware/workflow/StepScope : io/liquidsoftware/workflow/UseCaseScope {
+}
+
 public abstract interface class io/liquidsoftware/workflow/UseCase {
 	public abstract fun invoke (Ljava/lang/Object;Lio/liquidsoftware/workflow/UseCaseContext;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun invoke (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -136,7 +139,7 @@ public final class io/liquidsoftware/workflow/UseCaseKt {
 	public static synthetic fun useCase$default (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lio/liquidsoftware/workflow/UseCaseConfig;Lkotlin/jvm/functions/Function4;ILjava/lang/Object;)Lio/liquidsoftware/workflow/UseCase;
 }
 
-public final class io/liquidsoftware/workflow/UseCaseScope {
+public class io/liquidsoftware/workflow/UseCaseScope {
 	public final fun emit (Lio/liquidsoftware/workflow/Event;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getContext ()Lio/liquidsoftware/workflow/UseCaseContext;
 	public final fun launch-Kx4hsE0 (Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/jvm/functions/Function3;)V
@@ -149,7 +152,7 @@ public final class io/liquidsoftware/workflow/UseCaseScope {
 	public static synthetic fun parallel$default (Lio/liquidsoftware/workflow/UseCaseScope;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun parallel$default (Lio/liquidsoftware/workflow/UseCaseScope;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lio/liquidsoftware/workflow/ParallelErrorPolicy;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun step (Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun step (Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun step (Ljava/lang/String;Lkotlin/jvm/functions/Function4;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun undoOnFailure (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 

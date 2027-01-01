@@ -79,7 +79,7 @@ public fun <I, E, R, O> useCase(
  *
  * All functions are safe to call from coroutines you start yourself, as long as they finish before the block does.
  */
-public class UseCaseScope internal constructor(private val run: UseCaseRun, private val inside: StepRun? = null) {
+public open class UseCaseScope internal constructor(private val run: UseCaseRun, private val inside: StepRun? = null) {
   /** The request metadata the caller passed. */
   public val context: UseCaseContext get() = run.context
 
@@ -90,7 +90,7 @@ public class UseCaseScope internal constructor(private val run: UseCaseRun, priv
    *
    * @param name A stable name for logs and summaries. Do not include user or request data.
    */
-  public suspend fun <A> step(name: String, block: suspend UseCaseScope.() -> A): A = record(name, block)
+  public suspend fun <A> step(name: String, block: suspend StepScope.() -> A): A = record(name, block)
 
   /**
    * Runs [block] as a step that can be undone. If the use case later fails, crashes or is cancelled, [undo] runs with
@@ -106,17 +106,17 @@ public class UseCaseScope internal constructor(private val run: UseCaseRun, priv
   @IgnorableReturnValue
   public suspend fun <A> step(
     name: String,
-    undo: suspend context(Raise<Any?>) (value: A) -> Any?,
-    block: suspend UseCaseScope.() -> A,
+    undo: suspend context(Raise<Any?>) StepScope.(value: A) -> Any?,
+    block: suspend StepScope.() -> A,
   ): A {
     val value = record(name, block)
-    run.undoLater(name) { raise -> undo(raise, value) }
+    run.undoLater(name) { raise, step -> undo(raise, StepScope(run, step), value) }
     return value
   }
 
-  private suspend fun <A> record(name: String, block: suspend UseCaseScope.() -> A): A =
+  private suspend fun <A> record(name: String, block: suspend StepScope.() -> A): A =
     run.record(name, parent = inside) { step ->
-      UseCaseScope(run, inside = step).block().also { if (it is Either<*, *>) throw StepReturnedEitherException(name) }
+      StepScope(run, step).block().also { if (it is Either<*, *>) throw StepReturnedEitherException(name) }
     }
 
   /**
@@ -197,10 +197,10 @@ public class UseCaseScope internal constructor(private val run: UseCaseRun, priv
   public fun <A> launch(
     name: String,
     timeout: Duration? = null,
-    block: suspend context(Raise<Any?>) UseCaseScope.() -> A,
+    block: suspend context(Raise<Any?>) StepScope.() -> A,
   ) {
     require(timeout == null || timeout.isPositive()) { "timeout must be positive, was $timeout" }
-    run.launch(name, timeout ?: run.config.launchTimeout) { raise, step -> block(raise, UseCaseScope(run, inside = step)) }
+    run.launch(name, timeout ?: run.config.launchTimeout) { raise, step -> block(raise, StepScope(run, step)) }
   }
 
   /**
@@ -220,6 +220,19 @@ public class UseCaseScope internal constructor(private val run: UseCaseRun, priv
     run.fields.add(name to value)
   }
 }
+
+/**
+ * What the block of a step can do: the same as the use case around it. Only a step has this type, so a function that
+ * asks for it can't be called anywhere else:
+ *
+ * ```kotlin
+ * context(_: StepScope)
+ * suspend fun save(order: Order) { ... }
+ * ```
+ *
+ * [Launched][UseCaseScope.launch] blocks and undos are steps too.
+ */
+public class StepScope internal constructor(run: UseCaseRun, step: StepRun) : UseCaseScope(run, inside = step)
 
 /** Its name says what's wrong also in a log without messages. */
 private class StepReturnedEitherException(step: String) :

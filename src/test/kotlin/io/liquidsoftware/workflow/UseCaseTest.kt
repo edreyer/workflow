@@ -208,6 +208,28 @@ class UseCaseTest {
   }
 
   @Test
+  fun `a function that asks for a StepScope can run in every kind of step`() = runTest {
+    val calls = mutableListOf<String>()
+    class Orders {
+      context(_: StepScope, _: Raise<OrderError>)
+      suspend fun save(order: String) { ensure(order != "sold-out") { OrderError.SoldOut }; calls += "save $order" }
+
+      context(_: StepScope)
+      suspend fun delete(order: String) { calls += "delete $order" }
+    }
+    val orders = Orders()
+    val run = useCase("PlaceOrder") { _: Unit ->
+      step("save-order", undo = { orders.delete("plain") }) { orders.save("plain") }
+      step("outer") { recover({ step("inner") { orders.save("sold-out") } }) { _: OrderError -> orders.save("nested") } }
+      launch("audit") { orders.save("launched") }
+      raise(OrderError.EmptyOrder)
+    }
+
+    val _ = run(Unit)
+    assertEquals(setOf("save plain", "save nested", "save launched", "delete plain"), calls.toSet())
+  }
+
+  @Test
   fun `handlers nest in any order, and the nearest one gets the error`() = runTest {
     var attempts = 0
     val soldOut: Either<OrderError, Int> = Either.Left(OrderError.SoldOut)

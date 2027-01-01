@@ -123,7 +123,8 @@ In `io.liquidsoftware.workflow`:
   takes a block of ordinary Kotlin and returns a `UseCase<I, E, O>`.
   The block's receiver, `UseCaseScope`, has `step`, `undoOnFailure`, `parallel`,
   `launch`, `emit`, `logField` and `context`. The block's `Raise<E>` is a context
-  parameter.
+  parameter. The blocks of steps, launched work and undos have a `StepScope`, a
+  subtype that functions can ask for to insist on a step.
 - `Raise.kt`: Arrow's `recover` and `retry` for a `Raise` in the context. Every
   `Raise` that the library hands out is `visibleToSteps()`, which attaches the error
   to Arrow's exception so that `StepRun.failure` can hold it.

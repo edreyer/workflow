@@ -13,6 +13,7 @@ import arrow.resilience.Schedule
 import io.liquidsoftware.workflow.Event
 import io.liquidsoftware.workflow.Failure
 import io.liquidsoftware.workflow.Outcome
+import io.liquidsoftware.workflow.StepScope
 import io.liquidsoftware.workflow.UseCase
 import io.liquidsoftware.workflow.UseCaseConfig
 import io.liquidsoftware.workflow.UseCaseContext
@@ -228,6 +229,13 @@ object Choices {
     step("charge-card") {
       withError(OrderError::PaymentFailed) { payments.charge(command.orderId, command.cardToken, total) }
     }
+}
+
+// ---- docs/guide.md: work that only a step may do --------------------------------------------
+
+class CustomerStore(private val rows: Map<String, Customer>) {
+  context(_: StepScope)
+  suspend fun find(id: String): Customer? = rows[id]
 }
 
 // ---- docs/guide.md: parallel and background work --------------------------------------------
@@ -484,6 +492,16 @@ class PlaceOrderTest {
     val customers = Customers(emptyMap())
 
     assertEquals(Either.Left(OrderError.UnknownCustomer), either<OrderError, _> { customers.find("eve") })
+  }
+
+  @Test
+  fun `a repository finds a customer`() = runTest {
+    val ada = Customer("ada", "ada@example.com", member = true)
+    val customers = CustomerStore(mapOf("ada" to ada))
+
+    val find = useCase<String, Nothing, Customer?>("test") { id -> step("find") { customers.find(id) } }
+
+    assertEquals(Either.Right(ada), find("ada"))
   }
 
   @Test
