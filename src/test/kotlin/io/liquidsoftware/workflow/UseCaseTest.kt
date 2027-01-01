@@ -200,7 +200,7 @@ class UseCaseTest {
     forgetful.forEach { (case, run) ->
       listOf(reserved, soldOut).forEach { stock ->
         val failure = assertIs<Failure.Unexpected>(run(stock).leftOrNull(), case)
-        assertEquals("Step reserve returned an Either. Call bind() on it inside the step.", failure.cause.message)
+        assertEquals("Step reserve returned an Either. Call bind() on it inside the step, or handle its error there.", failure.cause.message)
         assertEquals("reserve", summaries.last().stoppedAt)
         assertEquals("StepReturnedEitherException", summaries.last().errorType)
       }

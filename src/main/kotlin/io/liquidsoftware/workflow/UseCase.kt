@@ -236,7 +236,7 @@ public class StepScope internal constructor(run: UseCaseRun, step: StepRun) : Us
 
 /** Its name says what's wrong also in a log without messages. */
 private class StepReturnedEitherException(step: String) :
-  IllegalStateException("Step $step returned an Either. Call bind() on it inside the step.")
+  IllegalStateException("Step $step returned an Either. Call bind() on it inside the step, or handle its error there.")
 
 /** Controls what happens to parallel work when part of it fails. */
 public enum class ParallelErrorPolicy {
