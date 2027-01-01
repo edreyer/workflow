@@ -70,7 +70,27 @@ class Customers(private val known: Map<String, Customer>) {
 }
 ```
 
-If a function returns an `Either`, call `bind()` inside the step: `step("save-order") { orders.save(order).bind() }`. Without `bind()`, the error is just a value and the use case goes on. Only the [summary](#see-what-happened-in-production) shows that the step failed.
+If a function returns an `Either`, call `bind()` inside the step: `step("save-order") { orders.save(order).bind() }`. Without `bind()`, the error is just a value and the use case goes on. If the step's block returns the error, the [summary](#see-what-happened-in-production) shows that the step failed. If the code drops the error before that, the step counts as succeeded. That happens in the middle of a block, and when the step is the last line of a use case that returns `Unit`.
+
+These compiler options make the build fail in both of those cases, and leave other warnings alone:
+
+**build.gradle.kts**
+
+```kotlin
+kotlin {
+  compilerOptions {
+    freeCompilerArgs.addAll(
+      "-Xreturn-value-checker=full",
+      "-Xwarning-level=RETURN_VALUE_NOT_USED:error",
+      "-Xwarning-level=RETURN_VALUE_NOT_USED_COERCION:error",
+    )
+  }
+}
+```
+
+They report every result that your code ignores, not only an `Either`. To ignore one on purpose, write `val _ = ...`, or mark the function with `@IgnorableReturnValue`, as `chargeCard` does below. Kotlin calls the options experimental, so a new version can change them.
+
+The options don't report a missing `bind()` when you ignore the value of a step with an `undo`, or of `undoOnFailure`, `recover`, `retry` or `parallel` over a list. There, only the summary shows the failed step. Functions that raise their errors avoid all of this, because they have no `bind()` to forget.
 
 The imports are the same in use cases and in your own functions. Take `raise`, `ensure`, `bind`, `withError` and the rest from `arrow.core.raise.context`. Take `recover` and `retry` from `io.liquidsoftware.workflow`, because Arrow doesn't have them there. The functions of the same names in `arrow.core.raise` are for code that extends `Raise`. Where one of them doesn't fit, the code doesn't compile.
 
@@ -138,6 +158,7 @@ useCase("PlaceOrder", errors = ::toApiError) { command: PlaceOrder ->
 `chargeCard` is a function that several use cases share. It extends `UseCaseScope`, which has `step` and everything else a use case can do:
 
 ```kotlin
+@IgnorableReturnValue
 context(_: Raise<OrderError>)
 suspend fun UseCaseScope.chargeCard(payments: Payments, command: PlaceOrder, total: Long): String =
   step("charge-card") {
@@ -182,6 +203,7 @@ private val whenUnavailable = Schedule.exponential<PaymentError>(100.millisecond
   .and(Schedule.recurs(2))
   .doWhile { error, _ -> error == PaymentError.Unavailable }
 
+@IgnorableReturnValue
 context(_: Raise<OrderError>)
 suspend fun UseCaseScope.chargeCard(payments: Payments, command: PlaceOrder, total: Long): String =
   step("charge-card", undo = { chargeId -> payments.refund(chargeId) }) {
