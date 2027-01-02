@@ -109,22 +109,45 @@ class Mailer {
 // ---- Readme.md ------------------------------------------------------------------------------
 
 class UnknownCustomerException : RuntimeException()
-fun interface CustomerRepository { suspend fun find(id: String): Customer? }
-fun interface PaymentClient { suspend fun charge(orderId: String, cardToken: String, amount: Long) }
+fun interface CardGateway { suspend fun charge(orderId: String, cardToken: String, amount: Long) }
+
+class CustomerService(private val known: Map<String, Customer>) {
+  suspend fun find(id: String): Customer = known[id] ?: throw UnknownCustomerException()
+}
+
+class DiscountService(private val customerService: CustomerService) {
+  suspend fun apply(customerId: String, price: Long): Long =
+    if (customerService.find(customerId).member) price * 9 / 10 else price
+}
+
+class PricingService(private val catalogService: Catalog, private val discountService: DiscountService) {
+  suspend fun total(customerId: String, items: List<Item>): Long =
+    discountService.apply(customerId, catalogService.price(items))
+}
+
+class PaymentService(private val customerService: CustomerService, private val cardGateway: CardGateway) {
+  suspend fun charge(orderId: String, customerId: String, cardToken: String, amount: Long) {
+    val _ = customerService.find(customerId)
+    cardGateway.charge(orderId, cardToken, amount)
+  }
+}
 
 class OrderService(
-  private val customers: CustomerRepository,
-  private val catalog: Catalog,
-  private val payments: PaymentClient,
-  private val orders: Orders,
+  private val pricingService: PricingService,
+  private val paymentService: PaymentService,
+  private val orderRepository: Orders,
 ) {
   suspend fun placeOrder(command: PlaceOrder): OrderDto {
-    val customer = customers.find(command.customerId) ?: throw UnknownCustomerException()
-    val price = catalog.price(command.items)
-    val total = if (customer.member) price * 9 / 10 else price
-    payments.charge(command.orderId, command.cardToken, total) // throws when the card is declined
+    // PricingService → CatalogService
+    //                → DiscountService → CustomerService (throws when the customer is unknown)
+    val total = pricingService.total(command.customerId, command.items)
+
+    // PaymentService → CustomerService (loads the same customer again)
+    //                → CardGateway (throws when the card is declined)
+    paymentService.charge(command.orderId, command.customerId, command.cardToken, total)
+
     val order = OrderDto(command.orderId, total)
-    orders.save(order) // if this throws, the customer has paid for nothing
+    orderRepository.save(order) // if this throws, the customer has paid for nothing
     return order
   }
 }
@@ -330,7 +353,12 @@ class GuideTest {
   @Test
   fun `README, a member pays less`() = runTest {
     val payments = Payments()
-    val service = OrderService({ alice }, catalog, { _, _, _ -> }, Orders())
+    val customerService = CustomerService(mapOf("alice" to alice))
+    val service = OrderService(
+      PricingService(catalog, DiscountService(customerService)),
+      PaymentService(customerService) { _, _, _ -> },
+      Orders(),
+    )
 
     assertEquals(OrderDto("o-1", 2_700), service.placeOrder(order.copy(customerId = "alice")))
     assertEquals(Either.Right(OrderDto("o-1", 2_700)), readmePlaceOrder(customers, catalog, payments, Orders())(order.copy(customerId = "alice")))

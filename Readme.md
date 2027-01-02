@@ -20,19 +20,23 @@ Here is a use case as a service method.
 
 ```kotlin
 suspend fun placeOrder(command: PlaceOrder): OrderDto {
-  val customer = customers.find(command.customerId) ?: throw UnknownCustomerException()
-  val price = catalog.price(command.items)
-  val total = if (customer.member) price * 9 / 10 else price
-  payments.charge(command.orderId, command.cardToken, total) // throws when the card is declined
+  // PricingService → CatalogService
+  //                → DiscountService → CustomerService (throws when the customer is unknown)
+  val total = pricingService.total(command.customerId, command.items)
+
+  // PaymentService → CustomerService (loads the same customer again)
+  //                → CardGateway (throws when the card is declined)
+  paymentService.charge(command.orderId, command.customerId, command.cardToken, total)
+
   val order = OrderDto(command.orderId, total)
-  orders.save(order) // if this throws, the customer has paid for nothing
+  orderRepository.save(order) // if this throws, the customer has paid for nothing
   return order
 }
 ```
 
-This one is at least in one place, and it's easy to read. But its signature doesn't say that a card can be declined, a failed save leaves a charge behind, and when it fails in production the log won't say which part failed.
+It looks like one function, but most of the use case is somewhere else: services call services, which call more services. The comments show what you only learn by opening each of them. Nothing here tells you that members pay less, because that rule is two calls away, in `DiscountService`. The signature doesn't say that a card can be declined, a failed save leaves a charge behind, and when it fails in production the log won't say which part failed.
 
-Here it is with UseKase.
+Here it is with UseKase. Every decision is in the function, including the member discount, and each step calls one service that calls no others.
 
 ```kotlin
 useCase("PlaceOrder") { command: PlaceOrder ->
