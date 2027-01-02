@@ -23,7 +23,7 @@
   <marker id="g" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--green)"/></marker>
   <marker id="e" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--red)"/></marker>
   <marker id="b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--blue)"/></marker>
-  <text x="24" y="34" class="h">Often</text>
+  <text x="24" y="34" class="h">The old way</text>
   <text x="472" y="34" class="h">With UseKase</text>
   <text x="24" y="56" class="m">One fails, the other is cut off</text>
   <text x="472" y="56" class="m">One fails, the other finishes first</text>
@@ -46,5 +46,5 @@
   <path d="M770 72V166" stroke="var(--red)" stroke-width="2"/>
   <text x="780" y="112" class="b">then undo</text>
   <text x="24" y="196" class="b">Did the cancelled call do its work? You can’t tell.</text>
-  <text x="472" y="196" class="b">Every step has a known outcome.</text>
+  <text x="472" y="196" class="b">Steps that succeeded can be undone.</text>
 </svg>

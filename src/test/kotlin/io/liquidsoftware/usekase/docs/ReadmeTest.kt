@@ -4,6 +4,7 @@ import arrow.core.Either
 import arrow.core.raise.context.withError
 import io.liquidsoftware.usekase.Event
 import io.liquidsoftware.usekase.Failure
+import io.liquidsoftware.usekase.UseCase
 import io.liquidsoftware.usekase.UseCaseConfig
 import io.liquidsoftware.usekase.UseCaseSummary
 import io.liquidsoftware.usekase.docs.guide.Catalog
@@ -51,7 +52,10 @@ class CatalogService {
   suspend fun price(items: List<Item>): Long = items.sumOf { it.quantity * 1_000L }
 }
 
-class PricingService(private val catalogService: CatalogService, private val discountService: DiscountService) {
+class PricingService(
+  private val catalogService: CatalogService,
+  private val discountService: DiscountService,
+) {
   suspend fun total(customerId: String, items: List<Item>): Long =
     discountService.apply(customerId, catalogService.price(items))
 }
@@ -122,7 +126,12 @@ class OrderService(
 fun memberPrice(customer: Customer, price: Long): Long =
   if (customer.member) price * 9 / 10 else price
 
-fun placeOrder(customers: Customers, catalog: Catalog, payments: Payments, orders: Orders) =
+fun placeOrder(
+  customers: Customers,
+  catalog: Catalog,
+  payments: Payments,
+  orders: Orders,
+): UseCase<PlaceOrder, Failure<OrderError>, OrderDto> =
   useCase("PlaceOrder") { command: PlaceOrder ->
     val customer = step("load-customer") { customers.find(command.customerId) }
     val price = step("price-items") { catalog.price(command.items) }
@@ -159,11 +168,12 @@ class CleanupByHand(
   suspend fun placeOrder(command: PlaceOrder, order: OrderDto) {
     val reservation = stockService.reserve(command.items)
     try {
-      val chargeId = paymentService.charge(command.orderId, command.customerId, command.cardToken, order.total)
+      val chargeId =
+        paymentService.charge(command.orderId, command.customerId, command.cardToken, order.total)
       try {
         orderRepository.save(order)
       } catch (e: Exception) {
-        paymentService.refund(chargeId) // if the caller gave up, this is cancelled too, and nobody gets a refund
+        paymentService.refund(chargeId) // cancelled too if the caller gave up: no refund
         throw e
       }
     } catch (e: Exception) {
