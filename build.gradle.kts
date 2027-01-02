@@ -80,18 +80,6 @@ publishing {
       artifactId = "usekase"
       from(components["java"])
       artifact(tasks.named("javadocJar"))
-    }
-    // Points users of the old coordinates to the new ones. Only 0.15.0 needs it.
-    create<MavenPublication>("relocation") {
-      artifactId = "workflow"
-      pom.distributionManagement {
-        relocation {
-          artifactId.set("usekase")
-          message.set("workflow is now UseKase, and its package is io.liquidsoftware.usekase. See https://github.com/edreyer/UseKase/blob/main/docs/migrations/0.15.0.md")
-        }
-      }
-    }
-    withType<MavenPublication>().configureEach {
       pom {
         name.set("UseKase")
         description.set("Write each use case of an application as one Kotlin function with named steps, typed errors and undo.")
