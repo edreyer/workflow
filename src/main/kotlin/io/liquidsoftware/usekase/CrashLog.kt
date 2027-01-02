@@ -1,11 +1,11 @@
 @file:MustUseReturnValues
 
-package io.liquidsoftware.workflow
+package io.liquidsoftware.usekase
 
 import org.slf4j.LoggerFactory
 import java.util.IdentityHashMap
 
-private val log = LoggerFactory.getLogger("io.liquidsoftware.workflow.UseCase")
+private val log = LoggerFactory.getLogger("io.liquidsoftware.usekase.UseCase")
 
 /**
  * Logs an exception nobody expected. [where] is the step that threw, or the part of the use case that did. Raised

@@ -1,4 +1,4 @@
-package io.liquidsoftware.workflow
+package io.liquidsoftware.usekase
 
 import arrow.core.raise.context.ensure
 import arrow.core.raise.context.raise
@@ -26,7 +26,7 @@ import org.slf4j.LoggerFactory
 class UseCaseLogTest {
   private data class Declined(val cardToken: String)
 
-  private val logger = LoggerFactory.getLogger("io.liquidsoftware.workflow.UseCase") as Logger
+  private val logger = LoggerFactory.getLogger("io.liquidsoftware.usekase.UseCase") as Logger
   private val logged = ListAppender<ILoggingEvent>()
 
   @BeforeTest

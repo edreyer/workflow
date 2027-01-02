@@ -1,9 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.15.0 - 2027-01-02
 
-Breaking: the APIs that 0.14.0 deprecated are gone. Convert your use cases on 0.14.0 first, with [its upgrade guide](docs/migrations/0.14.0.md). That version has both APIs, so you can convert them one at a time.
+Breaking: the library is now called UseKase, and the APIs that 0.14.0 deprecated are gone. [The upgrade guide](docs/migrations/0.15.0.md) has a command for the new name.
 
+- The Maven coordinates are `io.liquidsoftware:usekase`, and the package is `io.liquidsoftware.usekase`. `io.liquidsoftware:workflow:0.15.0` only points to the new coordinates. There are no later versions of it.
+- The logger is `io.liquidsoftware.usekase.UseCase`.
 - Removed the pipeline DSL (`startWith`, `then`, `result`, `workflow` and the rest), which was in `io.liquidsoftware.workflow.pipeline`.
 - Removed `WorkflowContext`. Use `UseCaseContext`.
 

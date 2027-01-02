@@ -1,0 +1,170 @@
+public abstract class io/liquidsoftware/usekase/BaseEvent : io/liquidsoftware/usekase/Event {
+	public fun <init> ()V
+	public fun <init> (Ljava/util/UUID;Ljava/time/Instant;)V
+	public synthetic fun <init> (Ljava/util/UUID;Ljava/time/Instant;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getId ()Ljava/util/UUID;
+	public final fun getTimestamp ()Ljava/time/Instant;
+}
+
+public abstract interface class io/liquidsoftware/usekase/Event {
+}
+
+public abstract interface class io/liquidsoftware/usekase/Failure {
+}
+
+public final class io/liquidsoftware/usekase/Failure$Raised : io/liquidsoftware/usekase/Failure {
+	public fun <init> (Ljava/lang/Object;)V
+	public final fun component1 ()Ljava/lang/Object;
+	public final fun copy (Ljava/lang/Object;)Lio/liquidsoftware/usekase/Failure$Raised;
+	public static synthetic fun copy$default (Lio/liquidsoftware/usekase/Failure$Raised;Ljava/lang/Object;ILjava/lang/Object;)Lio/liquidsoftware/usekase/Failure$Raised;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getError ()Ljava/lang/Object;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/liquidsoftware/usekase/Failure$Unexpected : io/liquidsoftware/usekase/Failure {
+	public fun <init> (Ljava/lang/Throwable;)V
+	public final fun component1 ()Ljava/lang/Throwable;
+	public final fun copy (Ljava/lang/Throwable;)Lio/liquidsoftware/usekase/Failure$Unexpected;
+	public static synthetic fun copy$default (Lio/liquidsoftware/usekase/Failure$Unexpected;Ljava/lang/Throwable;ILjava/lang/Object;)Lio/liquidsoftware/usekase/Failure$Unexpected;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCause ()Ljava/lang/Throwable;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/liquidsoftware/usekase/Key {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun getName ()Ljava/lang/String;
+	public final fun to (Ljava/lang/Object;)Lio/liquidsoftware/usekase/Key$Entry;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/liquidsoftware/usekase/Key$Entry {
+	public final fun getKey ()Lio/liquidsoftware/usekase/Key;
+	public final fun getValue ()Ljava/lang/Object;
+}
+
+public final class io/liquidsoftware/usekase/Outcome : java/lang/Enum {
+	public static final field Cancelled Lio/liquidsoftware/usekase/Outcome;
+	public static final field Crashed Lio/liquidsoftware/usekase/Outcome;
+	public static final field Failed Lio/liquidsoftware/usekase/Outcome;
+	public static final field Succeeded Lio/liquidsoftware/usekase/Outcome;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/liquidsoftware/usekase/Outcome;
+	public static fun values ()[Lio/liquidsoftware/usekase/Outcome;
+}
+
+public final class io/liquidsoftware/usekase/ParallelErrorPolicy : java/lang/Enum {
+	public static final field FailFast Lio/liquidsoftware/usekase/ParallelErrorPolicy;
+	public static final field WaitAll Lio/liquidsoftware/usekase/ParallelErrorPolicy;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/liquidsoftware/usekase/ParallelErrorPolicy;
+	public static fun values ()[Lio/liquidsoftware/usekase/ParallelErrorPolicy;
+}
+
+public final class io/liquidsoftware/usekase/RaiseKt {
+	public static final fun recover (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
+	public static final fun retry (Larrow/core/raise/Raise;Larrow/resilience/Schedule;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun visibleToSteps (Larrow/core/raise/Raise;)Larrow/core/raise/Raise;
+}
+
+public final class io/liquidsoftware/usekase/StepRun {
+	public final fun getDuration-UwyO8pc ()J
+	public final fun getErrorType ()Ljava/lang/String;
+	public final fun getFailure ()Lio/liquidsoftware/usekase/Failure;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getOutcome ()Lio/liquidsoftware/usekase/Outcome;
+	public final fun getParent ()Lio/liquidsoftware/usekase/StepRun;
+	public final fun getStartedAt ()Ljava/time/Instant;
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class io/liquidsoftware/usekase/UseCase {
+	public abstract fun invoke (Ljava/lang/Object;Lio/liquidsoftware/usekase/UseCaseContext;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun invoke (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class io/liquidsoftware/usekase/UseCase$DefaultImpls {
+	public static fun invoke (Lio/liquidsoftware/usekase/UseCase;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class io/liquidsoftware/usekase/UseCaseConfig {
+	public static final field Companion Lio/liquidsoftware/usekase/UseCaseConfig$Companion;
+	public synthetic fun <init> (Ljava/util/List;Ljava/util/List;Lkotlin/time/Duration;Lkotlin/time/Duration;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class io/liquidsoftware/usekase/UseCaseConfig$Companion {
+	public final fun getDefault ()Lio/liquidsoftware/usekase/UseCaseConfig;
+}
+
+public final class io/liquidsoftware/usekase/UseCaseConfigBuilder {
+	public final fun launchTimeout-LRDsOJo (J)V
+	public final fun logExceptionMessages (Z)V
+	public final fun onEvents (Lkotlin/jvm/functions/Function2;)V
+	public final fun onSummary (Lkotlin/jvm/functions/Function1;)V
+	public final fun undoTimeout-LRDsOJo (J)V
+}
+
+public final class io/liquidsoftware/usekase/UseCaseConfigKt {
+	public static final fun useCaseConfig (Lio/liquidsoftware/usekase/UseCaseConfig;Lkotlin/jvm/functions/Function1;)Lio/liquidsoftware/usekase/UseCaseConfig;
+	public static synthetic fun useCaseConfig$default (Lio/liquidsoftware/usekase/UseCaseConfig;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/liquidsoftware/usekase/UseCaseConfig;
+}
+
+public final class io/liquidsoftware/usekase/UseCaseContext {
+	public static final field Companion Lio/liquidsoftware/usekase/UseCaseContext$Companion;
+	public fun <init> ()V
+	public final fun contains (Lio/liquidsoftware/usekase/Key;)Z
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun get (Lio/liquidsoftware/usekase/Key;)Ljava/lang/Object;
+	public fun hashCode ()I
+	public final fun plus (Lio/liquidsoftware/usekase/UseCaseContext;)Lio/liquidsoftware/usekase/UseCaseContext;
+	public fun toString ()Ljava/lang/String;
+	public final fun with (Lio/liquidsoftware/usekase/Key;Ljava/lang/Object;)Lio/liquidsoftware/usekase/UseCaseContext;
+}
+
+public final class io/liquidsoftware/usekase/UseCaseContext$Companion {
+	public final fun getCORRELATION_ID ()Lio/liquidsoftware/usekase/Key;
+	public final fun of ([Lio/liquidsoftware/usekase/Key$Entry;)Lio/liquidsoftware/usekase/UseCaseContext;
+}
+
+public final class io/liquidsoftware/usekase/UseCaseKt {
+	public static final fun useCase (Ljava/lang/String;Lio/liquidsoftware/usekase/UseCaseConfig;Lkotlin/jvm/functions/Function4;)Lio/liquidsoftware/usekase/UseCase;
+	public static final fun useCase (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lio/liquidsoftware/usekase/UseCaseConfig;Lkotlin/jvm/functions/Function4;)Lio/liquidsoftware/usekase/UseCase;
+	public static synthetic fun useCase$default (Ljava/lang/String;Lio/liquidsoftware/usekase/UseCaseConfig;Lkotlin/jvm/functions/Function4;ILjava/lang/Object;)Lio/liquidsoftware/usekase/UseCase;
+	public static synthetic fun useCase$default (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lio/liquidsoftware/usekase/UseCaseConfig;Lkotlin/jvm/functions/Function4;ILjava/lang/Object;)Lio/liquidsoftware/usekase/UseCase;
+}
+
+public final class io/liquidsoftware/usekase/UseCaseScope {
+	public final fun emit (Lio/liquidsoftware/usekase/Event;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getContext ()Lio/liquidsoftware/usekase/UseCaseContext;
+	public final fun launch-Kx4hsE0 (Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/jvm/functions/Function3;)V
+	public static synthetic fun launch-Kx4hsE0$default (Lio/liquidsoftware/usekase/UseCaseScope;Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)V
+	public final fun logField (Ljava/lang/String;Ljava/lang/Object;)V
+	public final fun parallel (Ljava/lang/Iterable;ILio/liquidsoftware/usekase/ParallelErrorPolicy;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun parallel (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lio/liquidsoftware/usekase/ParallelErrorPolicy;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun parallel (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lio/liquidsoftware/usekase/ParallelErrorPolicy;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun parallel$default (Lio/liquidsoftware/usekase/UseCaseScope;Ljava/lang/Iterable;ILio/liquidsoftware/usekase/ParallelErrorPolicy;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun parallel$default (Lio/liquidsoftware/usekase/UseCaseScope;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lio/liquidsoftware/usekase/ParallelErrorPolicy;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun parallel$default (Lio/liquidsoftware/usekase/UseCaseScope;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lio/liquidsoftware/usekase/ParallelErrorPolicy;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun step (Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun step (Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun undoOnFailure (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class io/liquidsoftware/usekase/UseCaseSummary {
+	public final fun getCorrelationId ()Ljava/lang/String;
+	public final fun getDuration-UwyO8pc ()J
+	public final fun getErrorType ()Ljava/lang/String;
+	public final fun getEventsCount ()I
+	public final fun getFailure ()Lio/liquidsoftware/usekase/Failure;
+	public final fun getLaunchedFailures ()Ljava/util/List;
+	public final fun getLogFields ()Ljava/util/Map;
+	public final fun getOutcome ()Lio/liquidsoftware/usekase/Outcome;
+	public final fun getSteps ()Ljava/util/List;
+	public final fun getStoppedAt ()Ljava/lang/String;
+	public final fun getUseCaseName ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+

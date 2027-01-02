@@ -1,12 +1,12 @@
-package io.liquidsoftware.workflow.docs.java
+package io.liquidsoftware.usekase.docs.java
 
 import arrow.core.Either
 import arrow.core.getOrElse
 import arrow.core.raise.context.ensure
-import io.liquidsoftware.workflow.Failure
-import io.liquidsoftware.workflow.UseCase
-import io.liquidsoftware.workflow.UseCaseContext
-import io.liquidsoftware.workflow.useCase
+import io.liquidsoftware.usekase.Failure
+import io.liquidsoftware.usekase.UseCase
+import io.liquidsoftware.usekase.UseCaseContext
+import io.liquidsoftware.usekase.useCase
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
 import kotlin.test.Test

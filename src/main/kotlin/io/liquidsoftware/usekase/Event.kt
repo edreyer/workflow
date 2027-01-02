@@ -1,6 +1,6 @@
 @file:MustUseReturnValues
 
-package io.liquidsoftware.workflow
+package io.liquidsoftware.usekase
 
 import java.time.Instant
 import java.util.UUID

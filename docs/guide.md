@@ -1,6 +1,6 @@
 # Guide
 
-This page covers everything the library does. Read the first two sections, then look up the rest when you need it. The examples are parts of [one test file](../src/test/kotlin/io/liquidsoftware/workflow/docs/GuideTest.kt), which has the domain classes and the imports.
+This page covers everything the library does. Read the first two sections, then look up the rest when you need it. The examples are parts of [one test file](../src/test/kotlin/io/liquidsoftware/usekase/docs/GuideTest.kt), which has the domain classes and the imports.
 
 1. [Write a use case](#write-a-use-case)
 2. [Tell callers how it can fail](#tell-callers-how-it-can-fail)
@@ -92,7 +92,7 @@ They report every result that your code ignores, not only an `Either`. To ignore
 
 The options don't report a missing `bind()` when you ignore the value of a step with an `undo`, or of `undoOnFailure`, `recover`, `retry` or `parallel` over a list. There, only the summary shows the failed step. Functions that raise their errors avoid all of this, because they have no `bind()` to forget.
 
-The imports are the same in use cases and in your own functions. Take `raise`, `ensure`, `bind`, `withError` and the rest from `arrow.core.raise.context`. Take `recover` and `retry` from `io.liquidsoftware.workflow`, because Arrow doesn't have them there. The functions of the same names in `arrow.core.raise` are for code that extends `Raise`. Where one of them doesn't fit, the code doesn't compile.
+The imports are the same in use cases and in your own functions. Take `raise`, `ensure`, `bind`, `withError` and the rest from `arrow.core.raise.context`. Take `recover` and `retry` from `io.liquidsoftware.usekase`, because Arrow doesn't have them there. The functions of the same names in `arrow.core.raise` are for code that extends `Raise`. Where one of them doesn't fit, the code doesn't compile.
 
 Callers get a `Failure<OrderError>`: either `Raised`, with your error, or `Unexpected`, with an exception. Pass a function as `errors` to turn it into what your callers understand. The compiler checks that it covers every case.
 
@@ -276,7 +276,7 @@ Pass the config to each use case: `useCase("PlaceOrder", config = config) { ... 
 
 ## See what happened in production
 
-**Exceptions** are logged at ERROR by `io.liquidsoftware.workflow.UseCase`, with the step and the stack trace:
+**Exceptions** are logged at ERROR by `io.liquidsoftware.usekase.UseCase`, with the step and the stack trace:
 
 ```text
 UseCase crashed name=PlaceOrder step=save-order

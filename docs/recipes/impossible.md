@@ -2,7 +2,7 @@
 
 > Not compiled. Written for [impossible](https://github.com/edreyer/impossible) 0.1.0 (`io.liquidsoftware:impossible`), a library of Kotlin domain types that can't hold invalid values.
 
-Turn raw input into valid domain types in the first lines of a use case. Everything after that can rely on them. impossible uses the same Arrow `Raise` as Workflow, so the two fit together.
+Turn raw input into valid domain types in the first lines of a use case. Everything after that can rely on them. impossible uses the same Arrow `Raise` as UseKase, so the two fit together.
 
 ## Stop at the first invalid value
 

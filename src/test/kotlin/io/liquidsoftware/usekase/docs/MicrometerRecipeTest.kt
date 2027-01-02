@@ -1,12 +1,12 @@
-package io.liquidsoftware.workflow.docs.micrometer
+package io.liquidsoftware.usekase.docs.micrometer
 
 import arrow.core.raise.context.ensure
-import io.liquidsoftware.workflow.Failure
-import io.liquidsoftware.workflow.UseCase
-import io.liquidsoftware.workflow.UseCaseConfig
-import io.liquidsoftware.workflow.UseCaseSummary
-import io.liquidsoftware.workflow.useCase
-import io.liquidsoftware.workflow.useCaseConfig
+import io.liquidsoftware.usekase.Failure
+import io.liquidsoftware.usekase.UseCase
+import io.liquidsoftware.usekase.UseCaseConfig
+import io.liquidsoftware.usekase.UseCaseSummary
+import io.liquidsoftware.usekase.useCase
+import io.liquidsoftware.usekase.useCaseConfig
 import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.core.instrument.Timer
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry

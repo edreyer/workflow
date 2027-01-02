@@ -45,4 +45,4 @@ Things to know:
 - **Listeners run before the caller gets its result.** Micrometer is fast enough for that. Hand slow work to something else.
 - **`Cancelled` is not a failure.** It counts callers that gave up, so leave it out of your error rate.
 
-The code is tested in [MicrometerRecipeTest](../../src/test/kotlin/io/liquidsoftware/workflow/docs/MicrometerRecipeTest.kt) with Micrometer 1.17.
+The code is tested in [MicrometerRecipeTest](../../src/test/kotlin/io/liquidsoftware/usekase/docs/MicrometerRecipeTest.kt) with Micrometer 1.17.
