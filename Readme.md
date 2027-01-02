@@ -12,7 +12,7 @@ In many applications, nowhere in particular. `OrderService` checks the price, ca
 
 ![On the left, the steps of three use cases are scattered over six services, connected by tangled lines. On the right, each use case lists its own steps in order and calls services that don't call each other.](assets/implicit-vs-explicit.svg)
 
-UseKase makes the use case *explicit*. It gets a name and a function of its own, which decides what happens and in which order. Services go back to doing one job each, and don't need to know about one another. Your list of use cases becomes a table of contents for the application.
+UseKase makes the use case *explicit*. It gets a name and a function of its own, which decides what happens and in which order. Services don't need to know about one another, which [makes them simpler too](#your-services-get-simpler-too). Your list of use cases becomes a table of contents for the application.
 
 ## One use case, one function
 
@@ -53,6 +53,19 @@ useCase("PlaceOrder") { command: PlaceOrder ->
 ```
 
 It's still ordinary Kotlin, with no annotations, generated code or framework. Use `if`, `for` and `return` as you always do, and wrap the parts that matter in a named `step`.
+
+### Your services get simpler too
+
+A service that calls other services has two jobs: its own, and coordinating theirs. When the use case does the coordinating, those dependencies go away, and each function in a service can follow the single responsibility principle. Compare the two versions above:
+
+| Services that call services | Services that a use case calls |
+|---|---|
+| `PricingService.total` looks up prices, then has `DiscountService` find the customer and apply the discount | `catalog.price` adds up prices |
+| `PaymentService.charge` loads the customer, then charges the card | `payments.charge` charges the card |
+| To test a charge, you also set up a customer | To test a charge, you pass a card token and an amount |
+| A change to `CustomerService` can break pricing and payments | A change to `customers` affects only the use cases that call it |
+
+Small functions like these are also easier to reuse, because calling one doesn't set off work you didn't ask for.
 
 ## What you get
 
