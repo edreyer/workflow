@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+Breaking: the APIs that 0.14.0 deprecated are gone. Convert your use cases on 0.14.0 first, with [its upgrade guide](docs/migrations/0.14.0.md). That version has both APIs, so you can convert them one at a time.
+
+- Removed the pipeline DSL (`startWith`, `then`, `result`, `workflow` and the rest), which was in `io.liquidsoftware.workflow.pipeline`.
+- Removed `WorkflowContext`. Use `UseCaseContext`.
+
 ## 0.14.0 - 2027-01-01
 
 Breaking: imports change. [The upgrade guide](docs/migrations/0.14.0.md) has a command for that, and shows how to convert a use case. 0.13.0 was never published, so its changes are part of this release.

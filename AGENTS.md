@@ -154,10 +154,6 @@ Rules that are easy to break:
 
 Error types belong to the application and need no library supertype.
 
-`io.liquidsoftware.workflow.pipeline` holds the deprecated pipeline DSL
-(`startWith`, `then`, `result`, `workflow`) with its own config and summary. Fix
-bugs there, but add nothing. The release after 0.14 deletes it.
-
 Documentation is `Readme.md`, `docs/guide.md`, `docs/recipes/` and an upgrade guide
 per release in `docs/migrations/`. Say each thing once, and prefer a sentence in the
 guide to a new page. `DocSnippetsTest` fails if a Kotlin example isn't in a test under

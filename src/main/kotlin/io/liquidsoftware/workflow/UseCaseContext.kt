@@ -68,7 +68,3 @@ public class UseCaseContext private constructor(
       UseCaseContext(entries.associate { Pair(it.key, it.value) })
   }
 }
-
-/** The former name of [UseCaseContext]. */
-@Deprecated("Renamed to UseCaseContext.", ReplaceWith("UseCaseContext"))
-public typealias WorkflowContext = UseCaseContext
