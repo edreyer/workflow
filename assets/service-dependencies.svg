@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 276" width="880" height="276" role="img" aria-labelledby="t d">
+  <title id="t">Dependencies between services</title>
+  <desc id="d">Left: PricingService depends on CatalogService and DiscountService, which depends on CustomerService. PaymentService depends on CustomerService and CardGateway. Right: only the use case depends on customers, catalog, memberPrice and payments.</desc>
+  <style>
+    svg { --bg:#ffffff; --panel:#f6f8fa; --box:#ffffff; --line:#d0d7de; --text:#1f2328; --muted:#59636e; --on:#ffffff;
+      --blue:#0969da; --orange:#bc4c00; --purple:#8250df; --green:#1a7f37; --red:#cf222e }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg:#0d1117; --panel:#151b23; --box:#0d1117; --line:#3d444d; --text:#f0f6fc; --muted:#9198a1; --on:#0d1117;
+        --blue:#58a6ff; --orange:#f0883e; --purple:#bc8cff; --green:#3fb950; --red:#f85149 }
+    }
+    text { font:13px -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif; fill:var(--text) }
+    .mono { font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace; font-size:12px }
+    .h { font-size:18px; font-weight:600 } .b { font-weight:600 } .halo { paint-order:stroke; stroke:var(--panel); stroke-width:5 } .m { fill:var(--muted) } .n { font-size:11px; font-weight:700; fill:var(--on) }
+    .panel { fill:var(--panel) } .box { fill:var(--box); stroke:var(--line) } .inner { fill:var(--panel); stroke:var(--line) } .wire { fill:none; stroke:var(--muted); stroke-width:1.5 }
+    .blue { fill:var(--blue) } .orange { fill:var(--orange) } .purple { fill:var(--purple) } .green { fill:var(--green) } .red { fill:var(--red) }
+    .p { fill:none; stroke-width:1.5 } .p.blue { stroke:var(--blue); stroke-width:3 } .p.orange { stroke:var(--orange) } .p.purple { stroke:var(--purple) }
+    .p.orange, .p.purple, .p.blue, .p.red, .p.green { fill:none } .p.red { stroke:var(--red); stroke-width:2 } .p.green { stroke:var(--green); stroke-width:2 }
+  </style>
+  <rect width="880" height="276" rx="12" fill="var(--bg)"/>
+  <rect x="0" y="0" width="432" height="276" rx="12" class="panel"/>
+  <rect x="448" y="0" width="432" height="276" rx="12" class="panel"/>
+  <marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--muted)"/></marker>
+  <marker id="g" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--green)"/></marker>
+  <marker id="e" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--red)"/></marker>
+  <marker id="b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--blue)"/></marker>
+  <text x="24" y="34" class="h">Often</text>
+  <text x="472" y="34" class="h">With UseKase</text>
+  <text x="24" y="56" class="m">Services depend on services</text>
+  <text x="472" y="56" class="m">Only the use case depends on them</text>
+  <rect x="24" y="74" width="150" height="34" rx="6" class="box"/>
+  <text x="99.0" y="96.0" class="b" text-anchor="middle">PricingService</text>
+  <rect x="258" y="74" width="150" height="34" rx="6" class="box"/>
+  <text x="333.0" y="96.0" class="b" text-anchor="middle">CatalogService</text>
+  <rect x="258" y="122" width="150" height="34" rx="6" class="box"/>
+  <text x="333.0" y="144.0" class="b" text-anchor="middle">DiscountService</text>
+  <rect x="258" y="178" width="150" height="34" rx="6" class="box"/>
+  <text x="333.0" y="200.0" class="b" text-anchor="middle">CustomerService</text>
+  <rect x="24" y="178" width="150" height="34" rx="6" class="box"/>
+  <text x="99.0" y="200.0" class="b" text-anchor="middle">PaymentService</text>
+  <rect x="258" y="226" width="150" height="34" rx="6" class="box"/>
+  <text x="333.0" y="248.0" class="b" text-anchor="middle">CardGateway</text>
+  <path d="M176 91H254" class="wire" marker-end="url(#a)"/>
+  <path d="M176 97L254 137" class="wire" marker-end="url(#a)"/>
+  <path d="M333 158V174" class="wire" marker-end="url(#a)"/>
+  <path d="M176 195H254" class="wire" marker-end="url(#a)"/>
+  <path d="M176 201L254 241" class="wire" marker-end="url(#a)"/>
+  <rect x="472" y="140" width="130" height="50" rx="6" class="blue"/>
+  <text x="537" y="170" class="b" text-anchor="middle" style="fill:var(--on)">PlaceOrder</text>
+  <rect x="676" y="78" width="180" height="40" rx="6" class="box"/>
+  <text x="688" y="95" class="mono b">customers</text>
+  <text x="688" y="111" class="m">finds a customer</text>
+  <path d="M604 165C640 165 640 98 672 98" class="wire" marker-end="url(#a)"/>
+  <rect x="676" y="126" width="180" height="40" rx="6" class="box"/>
+  <text x="688" y="143" class="mono b">catalog</text>
+  <text x="688" y="159" class="m">prices items</text>
+  <path d="M604 165C640 165 640 146 672 146" class="wire" marker-end="url(#a)"/>
+  <rect x="676" y="174" width="180" height="40" rx="6" class="box"/>
+  <text x="688" y="191" class="mono b">memberPrice</text>
+  <text x="688" y="207" class="m">applies the discount</text>
+  <path d="M604 165C640 165 640 194 672 194" class="wire" marker-end="url(#a)"/>
+  <rect x="676" y="222" width="180" height="40" rx="6" class="box"/>
+  <text x="688" y="239" class="mono b">payments</text>
+  <text x="688" y="255" class="m">charges a card</text>
+  <path d="M604 165C640 165 640 242 672 242" class="wire" marker-end="url(#a)"/>
+</svg>
