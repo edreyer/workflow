@@ -1,6 +1,6 @@
 @file:MustUseReturnValues
 
-package io.liquidsoftware.workflow
+package io.liquidsoftware.usekase
 
 /**
  * Why a use case failed: your application raised an error, or something threw an exception. The `errors` mapper of

@@ -1,6 +1,6 @@
 # Recipes
 
-How to use Workflow with something else. Read the [guide](../guide.md) first.
+How to use UseKase with something else. Read the [guide](../guide.md) first.
 
 | Recipe | What it shows | Tested here |
 |---|---|---|

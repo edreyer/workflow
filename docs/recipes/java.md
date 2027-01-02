@@ -35,4 +35,4 @@ OrderDto order = orderApi.placeOrder(command).join();
 
 Cancelling the future cancels the use case. Closing the class cancels all calls that are still running, so close it when your application stops.
 
-The code is tested in [JavaRecipeTest](../../src/test/kotlin/io/liquidsoftware/workflow/docs/JavaRecipeTest.kt).
+The code is tested in [JavaRecipeTest](../../src/test/kotlin/io/liquidsoftware/usekase/docs/JavaRecipeTest.kt).

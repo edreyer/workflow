@@ -1,4 +1,4 @@
-package io.liquidsoftware.workflow
+package io.liquidsoftware.usekase
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

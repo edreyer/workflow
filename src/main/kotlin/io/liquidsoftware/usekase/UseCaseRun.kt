@@ -1,6 +1,6 @@
 @file:MustUseReturnValues
 
-package io.liquidsoftware.workflow
+package io.liquidsoftware.usekase
 
 import arrow.core.Either
 import arrow.core.raise.DelicateRaiseApi
@@ -34,7 +34,7 @@ import kotlin.coroutines.jvm.internal.CoroutineStackFrame
 import kotlin.time.Duration
 import kotlin.time.TimeSource
 
-private val log = LoggerFactory.getLogger("io.liquidsoftware.workflow.UseCase")
+private val log = LoggerFactory.getLogger("io.liquidsoftware.usekase.UseCase")
 
 /** Starts the name of the step that an undo is recorded as. */
 private const val UNDO = "undo "

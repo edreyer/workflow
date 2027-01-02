@@ -1,4 +1,4 @@
-package io.liquidsoftware.workflow.docs
+package io.liquidsoftware.usekase.docs
 
 import java.io.File
 import kotlin.test.Test
@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 class DocSnippetsTest {
   private val pages = listOf(File("Readme.md"), File("docs/guide.md")) +
     File("docs/recipes").listFiles { file -> file.extension == "md" }.orEmpty().filterNot { "> Not compiled" in it.readText() }
-  private val sources = File("src/test/kotlin/io/liquidsoftware/workflow/docs").listFiles().orEmpty()
+  private val sources = File("src/test/kotlin/io/liquidsoftware/usekase/docs").listFiles().orEmpty()
     .map { file -> file.readLines().map(String::trim) }
   private val example = Regex("""(?:\*\*(\S+)\*\*\n\n)?```kotlin\n(.*?)\n```""", RegexOption.DOT_MATCHES_ALL)
 

@@ -1,4 +1,4 @@
-package io.liquidsoftware.workflow.docs.guide
+package io.liquidsoftware.usekase.docs.guide
 
 import arrow.core.Either
 import arrow.core.NonEmptyList
@@ -10,18 +10,18 @@ import arrow.core.raise.context.raise
 import arrow.core.raise.context.withError
 import arrow.core.raise.context.zipOrAccumulate
 import arrow.resilience.Schedule
-import io.liquidsoftware.workflow.Event
-import io.liquidsoftware.workflow.Failure
-import io.liquidsoftware.workflow.Outcome
-import io.liquidsoftware.workflow.UseCase
-import io.liquidsoftware.workflow.UseCaseConfig
-import io.liquidsoftware.workflow.UseCaseContext
-import io.liquidsoftware.workflow.UseCaseScope
-import io.liquidsoftware.workflow.UseCaseSummary
-import io.liquidsoftware.workflow.recover
-import io.liquidsoftware.workflow.retry
-import io.liquidsoftware.workflow.useCase
-import io.liquidsoftware.workflow.useCaseConfig
+import io.liquidsoftware.usekase.Event
+import io.liquidsoftware.usekase.Failure
+import io.liquidsoftware.usekase.Outcome
+import io.liquidsoftware.usekase.UseCase
+import io.liquidsoftware.usekase.UseCaseConfig
+import io.liquidsoftware.usekase.UseCaseContext
+import io.liquidsoftware.usekase.UseCaseScope
+import io.liquidsoftware.usekase.UseCaseSummary
+import io.liquidsoftware.usekase.recover
+import io.liquidsoftware.usekase.retry
+import io.liquidsoftware.usekase.useCase
+import io.liquidsoftware.usekase.useCaseConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs

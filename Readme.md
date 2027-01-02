@@ -1,6 +1,6 @@
-# Workflow
+# UseKase
 
-Workflow is a small Kotlin library for writing the use cases of an application: place an order, register a user, cancel a subscription. A use case is one function you can read from top to bottom. It tells its caller how it can fail, cleans up after itself, and reports what it did.
+UseKase is a small Kotlin library for writing the use cases of an application: place an order, register a user, cancel a subscription. A use case is one function you can read from top to bottom. It tells its caller how it can fail, cleans up after itself, and reports what it did.
 
 ## Why
 
@@ -20,7 +20,7 @@ suspend fun placeOrder(command: PlaceOrder): OrderDto {
 
 It's easy to read. But its signature doesn't say that a card can be declined, a failed save leaves a charge behind, and when it fails in production the log won't say which part failed.
 
-Here it is with Workflow.
+Here it is with UseKase.
 
 ```kotlin
 useCase("PlaceOrder") { command: PlaceOrder ->
@@ -42,7 +42,7 @@ It's still ordinary Kotlin, and now:
 - **A failed save refunds the charge.** `undo` runs when a later part fails, crashes or is cancelled.
 - **Every run is reported.** You get the outcome, the duration of each step, and the step where it stopped. Exceptions are logged with their stack trace.
 
-You can also run steps in parallel, start work in the background, and publish events once the use case succeeds. Workflow runs inside one process. It doesn't store progress or resume after a restart.
+You can also run steps in parallel, start work in the background, and publish events once the use case succeeds. UseKase runs inside one process. It doesn't store progress or resume after a restart.
 
 ## Try it
 
@@ -64,7 +64,7 @@ plugins {
 
 repositories { mavenCentral() }
 dependencies {
-  implementation("io.liquidsoftware:workflow:0.14.0")
+  implementation("io.liquidsoftware:usekase:0.15.0")
   runtimeOnly("org.slf4j:slf4j-simple:2.0.20")
 }
 
@@ -76,7 +76,7 @@ application { mainClass.set("MainKt") }
 
 ```kotlin
 import arrow.core.raise.context.ensure
-import io.liquidsoftware.workflow.useCase
+import io.liquidsoftware.usekase.useCase
 
 data class Order(val books: Int)
 data class Quote(val totalCents: Long)
@@ -108,4 +108,4 @@ Either.Left(Raised(error=NoBooks))
 
 - [Guide](docs/guide.md): everything the library does, in one page.
 - [Recipes](docs/recipes/README.md): Ktor, Spring Boot, transactions, metrics, Java callers and input validation.
-- [Upgrade to 0.14.0](docs/migrations/0.14.0.md) and [release notes](CHANGELOG.md).
+- [Upgrade to 0.15.0](docs/migrations/0.15.0.md) and [release notes](CHANGELOG.md). Up to 0.14.0, this library was called Workflow.

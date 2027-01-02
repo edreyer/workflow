@@ -1,6 +1,6 @@
 @file:MustUseReturnValues
 
-package io.liquidsoftware.workflow
+package io.liquidsoftware.usekase
 
 /**
  * Identifies a typed value stored in a [UseCaseContext].

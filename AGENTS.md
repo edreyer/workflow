@@ -90,20 +90,20 @@ within the conventions of the repository being changed.
 
 ## This Repository
 
-`workflow` is a single-module Kotlin library, published as
-`io.liquidsoftware:workflow`. It lets an application write each use case as one
+`usekase` is a single-module Kotlin library, published as
+`io.liquidsoftware:usekase`. It lets an application write each use case as one
 function of ordinary Kotlin with named steps. Sources live in
-`src/main/kotlin/io/liquidsoftware/workflow/`, and tests live in
-`src/test/kotlin/io/liquidsoftware/workflow/`.
+`src/main/kotlin/io/liquidsoftware/usekase/`, and tests live in
+`src/test/kotlin/io/liquidsoftware/usekase/`.
 
 ### Commands
 
 ```bash
 ./gradlew build                 # compile, test, and verify
 ./gradlew test                  # run the test suite
-./gradlew test --tests "io.liquidsoftware.workflow.UseCaseTest"   # one class
-./gradlew checkKotlinAbi        # fail if the public API differs from api/workflow.api
-./gradlew updateKotlinAbi       # regenerate api/workflow.api after an intended API change
+./gradlew test --tests "io.liquidsoftware.usekase.UseCaseTest"   # one class
+./gradlew checkKotlinAbi        # fail if the public API differs from api/usekase.api
+./gradlew updateKotlinAbi       # regenerate api/usekase.api after an intended API change
 ./gradlew dependencyUpdates     # list dependency updates
 ```
 
@@ -117,7 +117,7 @@ Tests use `kotlin("test")` on JUnit 5 with `kotlinx-coroutines-test`
 
 ### Architecture
 
-In `io.liquidsoftware.workflow`:
+In `io.liquidsoftware.usekase`:
 
 - `UseCase.kt`: the whole API for writing a use case. `useCase(name) { input -> }`
   takes a block of ordinary Kotlin and returns a `UseCase<I, E, O>`.
@@ -157,14 +157,14 @@ Error types belong to the application and need no library supertype.
 Documentation is `Readme.md`, `docs/guide.md`, `docs/recipes/` and an upgrade guide
 per release in `docs/migrations/`. Say each thing once, and prefer a sentence in the
 guide to a new page. `DocSnippetsTest` fails if a Kotlin example isn't in a test under
-`src/test/kotlin/io/liquidsoftware/workflow/docs/`. Recipes marked "Not compiled" are
+`src/test/kotlin/io/liquidsoftware/usekase/docs/`. Recipes marked "Not compiled" are
 exempt, so check those by hand. `./scripts/check-quickstart.sh` runs the README's
 "Try it" project against this checkout.
 
 ### Conventions
 
 - A public API change needs `updateKotlinAbi` and the regenerated
-  `api/workflow.api` in the same change.
+  `api/usekase.api` in the same change.
 - Update the README, guide and recipes in the same change as the public API.
 - Record user-visible changes in `CHANGELOG.md`. A breaking change also needs
   before and after examples in a migration guide under `docs/migrations/`.

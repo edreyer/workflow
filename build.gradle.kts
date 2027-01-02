@@ -11,7 +11,7 @@ plugins {
 }
 
 group = "io.liquidsoftware"
-version = "0.14.0"
+version = "0.15.0"
 
 repositories {
   mavenCentral()
@@ -77,13 +77,25 @@ tasks.register<Jar>("javadocJar") {
 publishing {
   publications {
     create<MavenPublication>("mavenJava") {
-      artifactId = "workflow"
+      artifactId = "usekase"
       from(components["java"])
       artifact(tasks.named("javadocJar"))
+    }
+    // Points users of the old coordinates to the new ones. Only 0.15.0 needs it.
+    create<MavenPublication>("relocation") {
+      artifactId = "workflow"
+      pom.distributionManagement {
+        relocation {
+          artifactId.set("usekase")
+          message.set("workflow is now UseKase, and its package is io.liquidsoftware.usekase. See https://github.com/edreyer/UseKase/blob/main/docs/migrations/0.15.0.md")
+        }
+      }
+    }
+    withType<MavenPublication>().configureEach {
       pom {
-        name.set("workflow")
+        name.set("UseKase")
         description.set("Write each use case of an application as one Kotlin function with named steps, typed errors and undo.")
-        url.set("https://github.com/edreyer/workflow")
+        url.set("https://github.com/edreyer/UseKase")
         licenses {
           license {
             name.set("MIT License")
@@ -96,9 +108,9 @@ publishing {
           }
         }
         scm {
-          url.set("https://github.com/edreyer/workflow")
-          connection.set("scm:git:git://github.com/edreyer/workflow.git")
-          developerConnection.set("scm:git:ssh://github.com/edreyer/workflow.git")
+          url.set("https://github.com/edreyer/UseKase")
+          connection.set("scm:git:git://github.com/edreyer/UseKase.git")
+          developerConnection.set("scm:git:ssh://github.com/edreyer/UseKase.git")
         }
       }
     }
@@ -106,7 +118,7 @@ publishing {
 }
 
 signing {
-  sign(publishing.publications["mavenJava"])
+  sign(publishing.publications)
 }
 
 nmcp {

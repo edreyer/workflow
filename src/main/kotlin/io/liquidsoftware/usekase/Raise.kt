@@ -1,6 +1,6 @@
 @file:MustUseReturnValues
 
-package io.liquidsoftware.workflow
+package io.liquidsoftware.usekase
 
 import arrow.core.raise.DelicateRaiseApi
 import arrow.core.raise.Raise
