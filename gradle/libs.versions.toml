@@ -2,7 +2,7 @@
 kotlin = "2.5.0"
 kotlin-dokka = "2.3.1"
 kotlinx-coroutines = "1.11.0"
-arrow = "2.3.0.1"
+arrow = "2.4.0"
 versions-plugin = "0.67.0"
 nmcp = "1.6.2"
 logback = "1.6.10"
