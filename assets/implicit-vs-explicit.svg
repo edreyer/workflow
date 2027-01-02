@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 560" width="880" height="560" role="img" aria-labelledby="t d">
+  <title id="t">Implicit and explicit use cases</title>
+  <desc id="d">Left: the steps of three use cases are scattered over six services that call each other. Right: each use case is one function that lists its steps in order and calls services that do not call each other.</desc>
+  <style>
+    svg { --bg:#ffffff; --panel:#f6f8fa; --box:#ffffff; --line:#d0d7de; --text:#1f2328; --muted:#59636e; --on:#ffffff;
+      --blue:#0969da; --orange:#bc4c00; --purple:#8250df; --green:#1a7f37; --red:#cf222e }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg:#0d1117; --panel:#151b23; --box:#0d1117; --line:#3d444d; --text:#f0f6fc; --muted:#9198a1; --on:#0d1117;
+        --blue:#58a6ff; --orange:#f0883e; --purple:#bc8cff; --green:#3fb950; --red:#f85149 }
+    }
+    text { font:13px -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif; fill:var(--text) }
+    .mono { font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace; font-size:12px }
+    .h { font-size:18px; font-weight:600 } .b { font-weight:600 } .halo { paint-order:stroke; stroke:var(--panel); stroke-width:5 } .m { fill:var(--muted) } .n { font-size:11px; font-weight:700; fill:var(--on) }
+    .panel { fill:var(--panel) } .box { fill:var(--box); stroke:var(--line) } .inner { fill:var(--panel); stroke:var(--line) } .wire { fill:none; stroke:var(--muted); stroke-width:1.5 }
+    .blue { fill:var(--blue) } .orange { fill:var(--orange) } .purple { fill:var(--purple) } .green { fill:var(--green) } .red { fill:var(--red) }
+    .p { fill:none; stroke-width:1.5 } .p.blue { stroke:var(--blue); stroke-width:3 } .p.orange { stroke:var(--orange) } .p.purple { stroke:var(--purple) }
+    .p.orange, .p.purple, .p.blue, .p.red, .p.green { fill:none } .p.red { stroke:var(--red); stroke-width:2 } .p.green { stroke:var(--green); stroke-width:2 }
+  </style>
+  <rect width="880" height="560" rx="12" fill="var(--bg)"/>
+  <rect x="0" y="0" width="432" height="560" rx="12" class="panel"/>
+  <rect x="448" y="0" width="432" height="560" rx="12" class="panel"/>
+  <text x="24" y="38" class="h">Implicit: scattered over services</text>
+  <text x="472" y="38" class="h">Explicit: one function each</text>
+  <circle cx="29" cy="62" r="5" class="blue"/>
+  <text x="40" y="66" class="m">Place order</text>
+  <circle cx="141" cy="62" r="5" class="orange"/>
+  <text x="152" y="66" class="m">Cancel order</text>
+  <circle cx="253" cy="62" r="5" class="purple"/>
+  <text x="264" y="66" class="m">Renew plan</text>
+  <text x="472" y="66" class="m">The same steps, in the order they run</text>
+  <rect x="24" y="88" width="155" height="118" rx="6" class="box"/>
+  <rect x="253" y="88" width="155" height="118" rx="6" class="box"/>
+  <rect x="24" y="230" width="155" height="118" rx="6" class="box"/>
+  <rect x="253" y="230" width="155" height="118" rx="6" class="box"/>
+  <rect x="24" y="372" width="155" height="118" rx="6" class="box"/>
+  <rect x="253" y="372" width="155" height="118" rx="6" class="box"/>
+  <path d="M163 186C233 186 233 303 163 303" class="p orange" opacity=".55"/>
+  <path d="M163 303C208 303 224 303 269 303" class="p orange" opacity=".55"/>
+  <path d="M269 303C224 303 208 445 163 445" class="p orange" opacity=".55"/>
+  <path d="M269 161C199 161 199 420 269 420" class="p purple" opacity=".55"/>
+  <path d="M269 420C224 420 208 328 163 328" class="p purple" opacity=".55"/>
+  <path d="M163 328C233 328 233 470 163 470" class="p purple" opacity=".55"/>
+  <path d="M269 136C224 136 208 136 163 136" class="p blue"/>
+  <path d="M163 136C208 136 224 278 269 278" class="p blue"/>
+  <path d="M269 278C224 278 208 278 163 278" class="p blue"/>
+  <path d="M163 278C233 278 233 161 163 161" class="p blue"/>
+  <path d="M163 161C233 161 233 420 163 420" class="p blue"/>
+  <text x="36" y="112" class="b">OrderService</text>
+  <circle cx="163" cy="136" r="9" class="blue"/>
+  <text x="163" y="140" class="n" text-anchor="middle">2</text>
+  <text x="148" y="140" text-anchor="end">price items</text>
+  <circle cx="163" cy="161" r="9" class="blue"/>
+  <text x="163" y="165" class="n" text-anchor="middle">5</text>
+  <text x="148" y="165" text-anchor="end">save order</text>
+  <circle cx="163" cy="186" r="9" class="orange"/>
+  <text x="163" y="190" class="n" text-anchor="middle">1</text>
+  <text x="148" y="190" text-anchor="end">find order</text>
+  <text x="265" y="112" class="b">CustomerService</text>
+  <circle cx="269" cy="136" r="9" class="blue"/>
+  <text x="269" y="140" class="n" text-anchor="middle">1</text>
+  <text x="284" y="140">find customer</text>
+  <circle cx="269" cy="161" r="9" class="purple"/>
+  <text x="269" y="165" class="n" text-anchor="middle">1</text>
+  <text x="284" y="165">find customer</text>
+  <text x="36" y="254" class="b">PaymentService</text>
+  <circle cx="163" cy="278" r="9" class="blue"/>
+  <text x="163" y="282" class="n" text-anchor="middle">4</text>
+  <text x="148" y="282" text-anchor="end">charge card</text>
+  <circle cx="163" cy="303" r="9" class="orange"/>
+  <text x="163" y="307" class="n" text-anchor="middle">2</text>
+  <text x="148" y="307" text-anchor="end">refund card</text>
+  <circle cx="163" cy="328" r="9" class="purple"/>
+  <text x="163" y="332" class="n" text-anchor="middle">3</text>
+  <text x="148" y="332" text-anchor="end">charge card</text>
+  <text x="265" y="254" class="b">StockService</text>
+  <circle cx="269" cy="278" r="9" class="blue"/>
+  <text x="269" y="282" class="n" text-anchor="middle">3</text>
+  <text x="284" y="282">reserve stock</text>
+  <circle cx="269" cy="303" r="9" class="orange"/>
+  <text x="269" y="307" class="n" text-anchor="middle">3</text>
+  <text x="284" y="307">release stock</text>
+  <text x="36" y="396" class="b">NotificationService</text>
+  <circle cx="163" cy="420" r="9" class="blue"/>
+  <text x="163" y="424" class="n" text-anchor="middle">6</text>
+  <text x="148" y="424" text-anchor="end">send receipt</text>
+  <circle cx="163" cy="445" r="9" class="orange"/>
+  <text x="163" y="449" class="n" text-anchor="middle">4</text>
+  <text x="148" y="449" text-anchor="end">send notice</text>
+  <circle cx="163" cy="470" r="9" class="purple"/>
+  <text x="163" y="474" class="n" text-anchor="middle">4</text>
+  <text x="148" y="474" text-anchor="end">send invoice</text>
+  <text x="265" y="396" class="b">SubscriptionService</text>
+  <circle cx="269" cy="420" r="9" class="purple"/>
+  <text x="269" y="424" class="n" text-anchor="middle">2</text>
+  <text x="284" y="424">price plan</text>
+  <text x="24" y="528" class="b">What does “place order” do? Follow the blue line</text>
+  <text x="24" y="546" class="m">through five services, one of them twice.</text>
+  <rect x="472" y="88" width="124" height="256" rx="6" class="box"/>
+  <path d="M472 120V94a6 6 0 0 1 6-6h112a6 6 0 0 1 6 6v26z" class="blue"/>
+  <text x="484" y="109" class="b" style="fill:var(--on)">Place order</text>
+  <path d="M490 142V322" class="p blue"/>
+  <circle cx="490" cy="142" r="9" class="blue"/>
+  <text x="490" y="146" class="n" text-anchor="middle">1</text>
+  <text x="505" y="146">find customer</text>
+  <circle cx="490" cy="178" r="9" class="blue"/>
+  <text x="490" y="182" class="n" text-anchor="middle">2</text>
+  <text x="505" y="182">price items</text>
+  <circle cx="490" cy="214" r="9" class="blue"/>
+  <text x="490" y="218" class="n" text-anchor="middle">3</text>
+  <text x="505" y="218">reserve stock</text>
+  <circle cx="490" cy="250" r="9" class="blue"/>
+  <text x="490" y="254" class="n" text-anchor="middle">4</text>
+  <text x="505" y="254">charge card</text>
+  <circle cx="490" cy="286" r="9" class="blue"/>
+  <text x="490" y="290" class="n" text-anchor="middle">5</text>
+  <text x="505" y="290">save order</text>
+  <circle cx="490" cy="322" r="9" class="blue"/>
+  <text x="490" y="326" class="n" text-anchor="middle">6</text>
+  <text x="505" y="326">send receipt</text>
+  <rect x="602" y="88" width="124" height="256" rx="6" class="box"/>
+  <path d="M602 120V94a6 6 0 0 1 6-6h112a6 6 0 0 1 6 6v26z" class="orange"/>
+  <text x="614" y="109" class="b" style="fill:var(--on)">Cancel order</text>
+  <path d="M620 142V250" class="p orange"/>
+  <circle cx="620" cy="142" r="9" class="orange"/>
+  <text x="620" y="146" class="n" text-anchor="middle">1</text>
+  <text x="635" y="146">find order</text>
+  <circle cx="620" cy="178" r="9" class="orange"/>
+  <text x="620" y="182" class="n" text-anchor="middle">2</text>
+  <text x="635" y="182">refund card</text>
+  <circle cx="620" cy="214" r="9" class="orange"/>
+  <text x="620" y="218" class="n" text-anchor="middle">3</text>
+  <text x="635" y="218">release stock</text>
+  <circle cx="620" cy="250" r="9" class="orange"/>
+  <text x="620" y="254" class="n" text-anchor="middle">4</text>
+  <text x="635" y="254">send notice</text>
+  <rect x="732" y="88" width="124" height="256" rx="6" class="box"/>
+  <path d="M732 120V94a6 6 0 0 1 6-6h112a6 6 0 0 1 6 6v26z" class="purple"/>
+  <text x="744" y="109" class="b" style="fill:var(--on)">Renew plan</text>
+  <path d="M750 142V250" class="p purple"/>
+  <circle cx="750" cy="142" r="9" class="purple"/>
+  <text x="750" y="146" class="n" text-anchor="middle">1</text>
+  <text x="765" y="146">find customer</text>
+  <circle cx="750" cy="178" r="9" class="purple"/>
+  <text x="750" y="182" class="n" text-anchor="middle">2</text>
+  <text x="765" y="182">price plan</text>
+  <circle cx="750" cy="214" r="9" class="purple"/>
+  <text x="750" y="218" class="n" text-anchor="middle">3</text>
+  <text x="765" y="218">charge card</text>
+  <circle cx="750" cy="250" r="9" class="purple"/>
+  <text x="750" y="254" class="n" text-anchor="middle">4</text>
+  <text x="765" y="254">send invoice</text>
+  <marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--muted)"/></marker>
+  <path d="M534 346V374" class="wire" marker-end="url(#a)"/>
+  <path d="M664 346V374" class="wire" marker-end="url(#a)"/>
+  <path d="M794 346V374" class="wire" marker-end="url(#a)"/>
+  <text x="544" y="364" class="m">calls</text>
+  <rect x="472" y="378" width="384" height="122" rx="6" class="box"/>
+  <text x="664" y="399" class="m" text-anchor="middle">Services, which don’t call each other</text>
+  <rect x="484" y="410" width="116" height="34" rx="6" class="inner"/>
+  <text x="542" y="432" class="b" text-anchor="middle">Customers</text>
+  <rect x="606" y="410" width="116" height="34" rx="6" class="inner"/>
+  <text x="664" y="432" class="b" text-anchor="middle">Catalog</text>
+  <rect x="728" y="410" width="116" height="34" rx="6" class="inner"/>
+  <text x="786" y="432" class="b" text-anchor="middle">Stock</text>
+  <rect x="484" y="452" width="116" height="34" rx="6" class="inner"/>
+  <text x="542" y="474" class="b" text-anchor="middle">Payments</text>
+  <rect x="606" y="452" width="116" height="34" rx="6" class="inner"/>
+  <text x="664" y="474" class="b" text-anchor="middle">Orders</text>
+  <rect x="728" y="452" width="116" height="34" rx="6" class="inner"/>
+  <text x="786" y="474" class="b" text-anchor="middle">Mailer</text>
+  <text x="472" y="528" class="b">What does “place order” do? Read the blue card</text>
+  <text x="472" y="546" class="m">from top to bottom.</text>
+</svg>

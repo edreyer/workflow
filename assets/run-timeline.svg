@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 346" width="880" height="346" role="img" aria-labelledby="t d">
+  <title id="t">One run of PlaceOrder as a timeline</title>
+  <desc id="d">Load customer and price items overlap, then two stock reservations overlap, then charge card takes half of the 262 milliseconds, then save order, then the launched send receipt.</desc>
+  <style>
+    svg { --bg:#ffffff; --panel:#f6f8fa; --box:#ffffff; --line:#d0d7de; --text:#1f2328; --muted:#59636e; --on:#ffffff;
+      --blue:#0969da; --orange:#bc4c00; --purple:#8250df; --green:#1a7f37; --red:#cf222e }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg:#0d1117; --panel:#151b23; --box:#0d1117; --line:#3d444d; --text:#f0f6fc; --muted:#9198a1; --on:#0d1117;
+        --blue:#58a6ff; --orange:#f0883e; --purple:#bc8cff; --green:#3fb950; --red:#f85149 }
+    }
+    text { font:13px -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif; fill:var(--text) }
+    .mono { font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace; font-size:12px }
+    .h { font-size:18px; font-weight:600 } .b { font-weight:600 } .halo { paint-order:stroke; stroke:var(--panel); stroke-width:5 } .m { fill:var(--muted) } .n { font-size:11px; font-weight:700; fill:var(--on) }
+    .panel { fill:var(--panel) } .box { fill:var(--box); stroke:var(--line) } .inner { fill:var(--panel); stroke:var(--line) } .wire { fill:none; stroke:var(--muted); stroke-width:1.5 }
+    .blue { fill:var(--blue) } .orange { fill:var(--orange) } .purple { fill:var(--purple) } .green { fill:var(--green) } .red { fill:var(--red) }
+    .p { fill:none; stroke-width:1.5 } .p.blue { stroke:var(--blue); stroke-width:3 } .p.orange { stroke:var(--orange) } .p.purple { stroke:var(--purple) }
+    .p.orange, .p.purple, .p.blue, .p.red, .p.green { fill:none } .p.red { stroke:var(--red); stroke-width:2 } .p.green { stroke:var(--green); stroke-width:2 }
+  </style>
+  <rect width="880" height="346" rx="12" fill="var(--bg)"/>
+  <rect x="0" y="0" width="880" height="346" rx="12" class="panel"/>
+  <text x="24" y="36" class="h">PlaceOrder</text>
+  <text x="128" y="36" class="b" style="fill:var(--green)">✓ Succeeded</text>
+  <text x="856" y="36" class="h" text-anchor="end">262 ms</text>
+  <path d="M160 62V316" stroke="var(--line)"/>
+  <text x="160" y="334" class="m" text-anchor="middle">0 ms</text>
+  <path d="M280 62V316" stroke="var(--line)"/>
+  <text x="280" y="334" class="m" text-anchor="middle">50 ms</text>
+  <path d="M400 62V316" stroke="var(--line)"/>
+  <text x="400" y="334" class="m" text-anchor="middle">100 ms</text>
+  <path d="M520 62V316" stroke="var(--line)"/>
+  <text x="520" y="334" class="m" text-anchor="middle">150 ms</text>
+  <path d="M640 62V316" stroke="var(--line)"/>
+  <text x="640" y="334" class="m" text-anchor="middle">200 ms</text>
+  <path d="M760 62V316" stroke="var(--line)"/>
+  <text x="760" y="334" class="m" text-anchor="middle">250 ms</text>
+  <text x="144" y="88" class="mono" text-anchor="end">load-customer</text>
+  <rect x="160" y="72" width="43.2" height="24" rx="4" class="blue"/>
+  <text x="211.2" y="88" class="m halo">18 ms, at the same time</text>
+  <text x="144" y="122" class="mono" text-anchor="end">price-items</text>
+  <rect x="160" y="106" width="81.6" height="24" rx="4" class="blue"/>
+  <text x="249.6" y="122" class="m halo">34 ms</text>
+  <text x="144" y="156" class="mono" text-anchor="end">reserve-stock</text>
+  <rect x="241.6" y="140" width="43.2" height="24" rx="4" class="blue"/>
+  <text x="292.8" y="156" class="m halo">18 ms, one per item</text>
+  <text x="144" y="190" class="mono" text-anchor="end">reserve-stock</text>
+  <rect x="241.6" y="174" width="57.6" height="24" rx="4" class="blue"/>
+  <text x="307.2" y="190" class="m halo">24 ms</text>
+  <text x="144" y="224" class="mono" text-anchor="end">charge-card</text>
+  <rect x="299.2" y="208" width="312" height="24" rx="4" class="blue"/>
+  <text x="309.2" y="224" class="b" style="fill:var(--on)">130 ms</text>
+  <text x="144" y="258" class="mono" text-anchor="end">save-order</text>
+  <rect x="611.2" y="242" width="43.2" height="24" rx="4" class="blue"/>
+  <text x="662.4" y="258" class="m halo">18 ms</text>
+  <text x="144" y="292" class="mono" text-anchor="end">send-receipt</text>
+  <rect x="654.4" y="276" width="134.4" height="24" rx="4" class="purple"/>
+  <text x="664.4" y="292" class="b" style="fill:var(--on)">56 ms, launched</text>
+</svg>

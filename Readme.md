@@ -1,8 +1,20 @@
 # UseKase
 
-UseKase is a small Kotlin library for writing the use cases of an application: place an order, register a user, cancel a subscription. A use case is one function you can read from top to bottom. It tells its caller how it can fail, cleans up after itself, and reports what it did.
+> **Write each thing your application does as one Kotlin function that you can read from top to bottom.**
 
-## Why
+UseKase is a small Kotlin library for the use cases of an application: place an order, register a user, cancel a subscription. You write the steps in the order they happen. The library adds typed errors, undo, parallel work and a report of every run.
+
+[See it in code](#one-use-case-one-function) · [What you get](#what-you-get) · [Try it](#try-it) · [Guide](docs/guide.md)
+
+## Where does "place an order" live in your code?
+
+In many applications, nowhere in particular. `OrderService` checks the price, calls `StockService`, which calls `PaymentService`, which calls back to save the order. Each service holds a piece of many use cases, and no file holds a whole one. The use case is *implicit*: you find out what it does by following calls, and changing one service can break use cases you didn't know it was part of.
+
+![On the left, the steps of three use cases are scattered over six services, connected by tangled lines. On the right, each use case lists its own steps in order and calls services that don't call each other.](assets/implicit-vs-explicit.svg)
+
+UseKase makes the use case *explicit*. It gets a name and a function of its own, which decides what happens and in which order. Services go back to doing one job each, and don't need to know about one another. Your list of use cases becomes a table of contents for the application.
+
+## One use case, one function
 
 Here is a use case as a service method.
 
@@ -18,7 +30,7 @@ suspend fun placeOrder(command: PlaceOrder): OrderDto {
 }
 ```
 
-It's easy to read. But its signature doesn't say that a card can be declined, a failed save leaves a charge behind, and when it fails in production the log won't say which part failed.
+This one is at least in one place, and it's easy to read. But its signature doesn't say that a card can be declined, a failed save leaves a charge behind, and when it fails in production the log won't say which part failed.
 
 Here it is with UseKase.
 
@@ -36,13 +48,67 @@ useCase("PlaceOrder") { command: PlaceOrder ->
 }
 ```
 
-It's still ordinary Kotlin, and now:
+It's still ordinary Kotlin, with no annotations, generated code or framework. Use `if`, `for` and `return` as you always do, and wrap the parts that matter in a named `step`.
 
-- **The type says how it can fail.** The result is a `UseCase<PlaceOrder, Failure<OrderError>, OrderDto>`. Calling it returns an Arrow `Either`, so the compiler makes the caller deal with a declined card.
-- **A failed save refunds the charge.** `undo` runs when a later part fails, crashes or is cancelled.
-- **Every run is reported.** You get the outcome, the duration of each step, and the step where it stopped. Exceptions are logged with their stack trace.
+## What you get
 
-You can also run steps in parallel, start work in the background, and publish events once the use case succeeds. UseKase runs inside one process. It doesn't store progress or resume after a restart.
+### Failures the compiler knows about
+
+The use case above is a `UseCase<PlaceOrder, Failure<OrderError>, OrderDto>`. Calling it returns an [Arrow](https://arrow-kt.io) `Either`, so the caller has to deal with a declined card to get at the order. Add a new error, and the compiler points to every `when` that has to handle it:
+
+```kotlin
+fun toApiError(failure: Failure<OrderError>): ApiError = when (failure) {
+  is Failure.Raised -> when (failure.error) {
+    OrderError.EmptyOrder -> ApiError(400, "empty-order")
+    OrderError.UnknownCustomer -> ApiError(404, "unknown-customer")
+    OrderError.UnknownCoupon -> ApiError(400, "unknown-coupon")
+    is OrderError.OutOfStock -> ApiError(409, "out-of-stock")
+    is OrderError.PaymentFailed -> ApiError(402, "payment-failed")
+  }
+  is Failure.Unexpected -> ApiError(500, "internal")
+}
+```
+
+### Undo when a later step fails
+
+Write how to undo a step next to the step itself. If the use case later fails, crashes or is cancelled, the finished steps are undone, last one first. In the code above, a failed save refunds the charge. With a stock reservation as well, it looks like this:
+
+![Price items, reserve stock and charge card succeed. Save order fails. The card is then refunded, the stock is released, and the caller gets the failure.](assets/undo.svg)
+
+### A report of every run
+
+Because steps have names, UseKase can tell you what each run did: how it ended, how long each step took, and where it stopped. Here is one run, drawn from the facts in its `UseCaseSummary`. The library gives you the data, and you send it to your own metrics or tracing.
+
+![A timeline of one PlaceOrder run of 262 ms. Two steps load data at the same time, charging the card takes 130 ms, and the receipt is sent last.](assets/run-timeline.svg)
+
+Each run is also one log line at DEBUG level. Here is one that failed:
+
+```text
+UseCase finished name=PlaceOrder outcome=failed durationMs=48 steps=3 events=0 stoppedAt=charge-card errorType=PaymentFailed
+```
+
+### Parallel steps without the plumbing
+
+```kotlin
+val (customer, price) = parallel(
+  { step("load-customer") { customers.find(command.customerId) } },
+  { step("price-items") { catalog.price(command.items) } },
+)
+```
+
+### And the rest
+
+| You want to | UseKase has |
+|---|---|
+| Send a receipt without risking the order | [`launch`](docs/guide.md#do-things-at-the-same-time): if it fails, the use case still succeeds, and the summary says so |
+| Tell the rest of the application what happened | [`emit`](docs/guide.md#publish-events): events go out only if the use case succeeds |
+| Survive a service that is down for a moment | [Retries and time limits](docs/guide.md#limit-retry-and-undo) around or inside any step |
+| Continue with a fallback | [`recover`](docs/guide.md#tell-callers-how-it-can-fail) for the errors you declared. Exceptions still stop the use case, so a bug never turns into a fallback |
+| Keep user data out of your logs | [Exception messages are left out](docs/guide.md#see-what-happened-in-production) unless you ask for them |
+| Follow one request through the logs | [A correlation ID](docs/guide.md#see-what-happened-in-production) in the logging context, also on other threads |
+| Test the business logic | [Call the function with fakes](docs/guide.md#test). There is no container to start |
+
+UseKase fits into [Ktor](docs/recipes/ktor.md), [Spring Boot](docs/recipes/spring.md) and [Java](docs/recipes/java.md) applications, and you can adopt it one use case at a time. It runs inside one process: it doesn't store progress or resume after a restart. If you need that, use a workflow engine.
 
 ## Try it
 
